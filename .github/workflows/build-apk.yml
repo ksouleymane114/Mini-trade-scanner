@@ -25,11 +25,11 @@ jobs:
           FILE=$(find source -name settings.gradle.kts -print -quit)
           test -n "$FILE"
           echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
-      - name: Fix Twelve Data interval
+      - name: Apply enhanced scanner source
         run: |
           FILE="$PROJECT_DIR/app/src/main/java/com/minitradescanner/pro/MainActivity.kt"
-          sed -i 's/interval=\$tf/interval=\${if (tf == "15m") "15min" else tf}/' "$FILE"
-          grep -n 'time_series' "$FILE"
+          cp MainActivity.kt "$FILE"
+          grep -n 'Stop Loss\|Take Profit\|atr(c' "$FILE"
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
