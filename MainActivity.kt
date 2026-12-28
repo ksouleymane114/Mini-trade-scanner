@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ScannerScreen() {
     val scope = rememberCoroutineScope()
-    var interval by remember { mutableStateOf("15m") }
+    var interval by remember { mutableStateOf("5m") }
     var apiKey by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Prêt à scanner") }
@@ -47,12 +47,12 @@ private fun ScannerScreen() {
     MaterialTheme(colorScheme = darkColorScheme(primary = Green, background = Bg, surface = Panel)) {
         Column(Modifier.fillMaxSize().background(Bg).padding(16.dp)) {
             Text("MINI TRADE SCANNER", color = Color.White, fontSize = 23.sp)
-            Text("PRO  •  Forex · XAUUSD · Crypto", color = Green, fontSize = 13.sp)
-            Spacer(Modifier.height(18.dp)); Text("UNITÉ DE TEMPS", color = Color.LightGray)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) { listOf("15m", "1h", "4h").forEach { tf -> FilterChip(selected = interval == tf, onClick = { interval = tf }, label = { Text(tf) }) } }
+            Text("PRO  •  MODE POCKET OPTION · MARCHÉS CLASSIQUES", color = Green, fontSize = 12.sp)
+            Spacer(Modifier.height(18.dp)); Text("HORIZON D’ANALYSE", color = Color.LightGray)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) { listOf("1m", "5m", "15m").forEach { tf -> FilterChip(selected = interval == tf, onClick = { interval = tf }, label = { Text(tf) }) } }
             Spacer(Modifier.height(14.dp))
             OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("Clé API Twelve Data (Forex / Or)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("Crypto Binance fonctionne sans clé. Pour EUR/USD et XAU/USD, une clé Twelve Data est requise.", color = Color.Gray, fontSize = 11.sp)
+            Text("Marchés classiques uniquement · OTC exclu. Twelve Data requis pour Forex et Or ; Binance pour crypto.", color = Color.Gray, fontSize = 11.sp)
             Spacer(Modifier.height(12.dp))
             Button(onClick = { busy = true; status = "Analyse des marchés…"; scope.launch { signals = withContext(Dispatchers.IO) { scan(interval, apiKey.trim()) }; busy = false; status = if (signals.isEmpty()) "Aucune donnée reçue. Vérifie la connexion et la clé API." else "Scan terminé · ${signals.size} marchés analysés" } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "SCAN EN COURS…" else "LANCER LE SCAN AUTOMATIQUE") }
             Spacer(Modifier.height(12.dp)); Text(status, color = Color.LightGray, fontSize = 12.sp); Spacer(Modifier.height(8.dp))
@@ -66,28 +66,28 @@ private fun ScannerScreen() {
                     }
                 } }
             }
-            Spacer(Modifier.height(8.dp)); Text("SL basé sur ATR(14), TP à 2R. Niveaux indicatifs, non garantis. Aucun ordre n'est exécuté.", color = Color.Gray, fontSize = 10.sp)
+            Spacer(Modifier.height(8.dp)); Text("Bougies clôturées · marchés classiques, pas OTC. Les durées 1/5/15 min sont des horizons d’analyse, pas une promesse d’expiration gagnante. Aucun ordre n’est exécuté.", color = Color.Gray, fontSize = 10.sp)
         }
     }
 }
 
 private fun scan(tf: String, key: String): List<Signal> {
     val result = mutableListOf<Signal>()
-    val binanceInterval = when (tf) { "15m" -> "15m"; "1h" -> "1h"; else -> "4h" }
+    val binanceInterval = when (tf) { "1m" -> "1m"; "5m" -> "5m"; else -> "15m" }
     listOf("BTCUSDT", "ETHUSDT", "SOLUSDT").forEach { symbol -> runCatching {
         val url = URL("https://api.binance.com/api/v3/klines?symbol=$symbol&interval=$binanceInterval&limit=100")
         val json = JSONArray(readUrl(url)); val allCandles = (0 until json.length()).map { val row = json.getJSONArray(it); Candle(row.getString(1).toDouble(), row.getString(2).toDouble(), row.getString(3).toDouble(), row.getString(4).toDouble()) }; val candles = allCandles.dropLast(1)
         result += makeSignal(symbol, candles)
     }.onFailure { result += Signal(symbol, "—", "ERREUR", "—", "—", it.message ?: "Erreur Binance") } }
     if (key.isNotBlank()) {
-        val twelveInterval = when (tf) { "15m" -> "15min"; "1h" -> "1h"; else -> "4h" }
-        listOf("EUR/USD", "XAU/USD").forEach { symbol -> try {
+        val twelveInterval = when (tf) { "1m" -> "1min"; "5m" -> "5min"; else -> "15min" }
+        listOf("EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD", "XAU/USD").forEach { symbol -> try {
             val url = URL("https://api.twelvedata.com/time_series?symbol=${symbol.replace("/", "%2F")}&interval=$twelveInterval&outputsize=100&apikey=$key")
             val root = org.json.JSONObject(readUrl(url))
             if (!root.has("values")) result += Signal(symbol, "—", "ERREUR API", "—", "—", root.optString("message", root.optString("code", "Réponse Twelve Data invalide")))
             else { val values = root.getJSONArray("values"); val allCandles = (0 until values.length()).map { val v = values.getJSONObject(it); Candle(v.getString("open").toDouble(), v.getString("high").toDouble(), v.getString("low").toDouble(), v.getString("close").toDouble()) }.reversed(); val candles = allCandles.dropLast(1); if (candles.size >= 22) result += makeSignal(symbol, candles) else result += Signal(symbol, "—", "DONNÉES INSUFFISANTES", "—", "—", "Trop peu de bougies") }
         } catch (e: Exception) { result += Signal(symbol, "—", "ERREUR API", "—", "—", e.message ?: "Vérifie la clé et la connexion") } }
-    } else { result += Signal("EUR/USD", "—", "CLÉ REQUISE", "—", "—", "Ajoute une clé Twelve Data pour analyser le Forex"); result += Signal("XAU/USD", "—", "CLÉ REQUISE", "—", "—", "Ajoute une clé Twelve Data pour analyser l'or") }
+    } else { listOf("EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD", "XAU/USD").forEach { symbol -> result += Signal(symbol, "—", "CLÉ REQUISE", "—", "—", "Ajoute une clé Twelve Data pour analyser ce marché") } }
     return result
 }
 
