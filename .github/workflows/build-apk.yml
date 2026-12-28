@@ -33,6 +33,10 @@ jobs:
           test -n "$FILE"
           echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
 
+      - name: Align Java and Kotlin JVM targets
+        run: |
+          find "$PROJECT_DIR" -type f \( -name "*.gradle" -o -name "*.gradle.kts" \) -exec sed -i 's/VERSION_1_8/VERSION_17/g; s/"1.8"/"17"/g' {} +
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
