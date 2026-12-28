@@ -1,5 +1,5 @@
 
-name: Build Android APK
+name: Mini Trade Scanner APK 
 
 on:
   workflow_dispatch:
