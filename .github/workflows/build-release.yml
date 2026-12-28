@@ -75,5 +75,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MiniTradeScanner-release-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
+          path: source/**/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
