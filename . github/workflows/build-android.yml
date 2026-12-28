@@ -1,0 +1,53 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Find and extract project ZIP
+        run: |
+          mkdir source
+          ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "Aucun fichier ZIP trouve"
+            exit 1
+          fi
+          unzip -q "$ZIP" -d source
+          ROOT=$(dirname "$(find source -name settings.gradle -o -name settings.gradle.kts | head -n 1)")
+          if [ -z "$ROOT" ] || [ "$ROOT" = "." ]; then
+            echo "Projet Android introuvable"
+            exit 1
+          fi
+          echo "PROJECT_ROOT=$ROOT" >> $GITHUB_ENV
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_ROOT"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniTradeScanner-debug-apk
+          path: source/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
