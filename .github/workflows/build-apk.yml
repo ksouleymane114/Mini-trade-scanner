@@ -33,6 +33,42 @@ jobs:
           test -n "$FILE"
           echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
 
+      - name: Fix Twelve Data interval and show API errors
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          p = Path(os.environ["PROJECT_DIR"]) / "app/src/main/java/com/minitradescanner/pro/MainActivity.kt"
+          s = p.read_text()
+          old = '''                val url = URL("https://api.twelvedata.com/time_series?symbol=${symbol.replace("/", "%2F")}&interval=$tf&outputsize=100&apikey=$key")
+                val root = org.json.JSONObject(readUrl(url))
+                val values = root.getJSONArray("values")
+                val closes = (0 until values.length()).map { values.getJSONObject(it).getString("close").toDouble() }.reversed()
+                result += makeSignal(symbol, closes)
+            }
+'''
+          new = '''                val twelveInterval = if (tf == "15m") "15min" else tf
+                val url = URL("https://api.twelvedata.com/time_series?symbol=${symbol.replace("/", "%2F")}&interval=$twelveInterval&outputsize=100&apikey=$key")
+                val root = org.json.JSONObject(readUrl(url))
+                val values = root.optJSONArray("values")
+                if (values == null) {
+                    val message = root.optString("message", "Réponse Twelve Data invalide")
+                    result += Signal(symbol, "—", "ERREUR API", "—", "—", message)
+                } else {
+                    val closes = (0 until values.length()).map { values.getJSONObject(it).getString("close").toDouble() }.reversed()
+                    if (closes.size >= 22) result += makeSignal(symbol, closes)
+                    else result += Signal(symbol, "—", "DONNÉES INSUFFISANTES", "—", "—", "Pas assez de bougies reçues")
+                }
+            }.onFailure { error ->
+                result += Signal(symbol, "—", "ERREUR API", "—", "—", error.message ?: "Vérifie la clé et la connexion")
+            }
+'''
+          if old not in s:
+              raise SystemExit("Le bloc Twelve Data attendu est introuvable; arrêt sans modifier le build.")
+          p.write_text(s.replace(old, new))
+          print("Correction Twelve Data appliquée.")
+          PY
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
