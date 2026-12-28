@@ -28,8 +28,9 @@ private val Bg = Color(0xFF0B1220)
 private val Panel = Color(0xFF172235)
 private val Green = Color(0xFF21C58E)
 private val Red = Color(0xFFFF647C)
-private data class Candle(val high: Double, val low: Double, val close: Double)
-private data class Signal(val symbol: String, val price: String, val side: String, val rsi: String, val ema: String, val note: String, val entry: String = "—", val stop: String = "—", val target: String = "—", val rr: String = "—")
+private data class Candle(val open: Double, val high: Double, val low: Double, val close: Double)
+private data class CandlePattern(val name: String, val direction: String)
+private data class Signal(val symbol: String, val price: String, val side: String, val rsi: String, val ema: String, val note: String, val entry: String = "—", val stop: String = "—", val target: String = "—", val target2: String = "—", val rr: String = "—", val pattern: String = "Aucune figure", val strength: String = "—")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { ScannerScreen() } }
@@ -60,8 +61,8 @@ private fun ScannerScreen() {
                     Column(Modifier.padding(14.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(s.symbol, color = Color.White, fontSize = 18.sp); Text(s.side, color = if (s.side == "BUY") Green else if (s.side == "SELL") Red else Color.LightGray) }
                         Text("Prix : ${s.price}", color = Color.White); Text("RSI : ${s.rsi}    EMA : ${s.ema}", color = Color.LightGray, fontSize = 12.sp)
-                        if (s.side == "BUY" || s.side == "SELL") { Spacer(Modifier.height(6.dp)); Text("Entrée indicative : ${s.entry}", color = Color.White, fontSize = 12.sp); Text("Stop Loss : ${s.stop}", color = Red, fontSize = 12.sp); Text("Take Profit : ${s.target}", color = Green, fontSize = 12.sp); Text("Risque / rendement : ${s.rr}", color = Color.LightGray, fontSize = 11.sp) }
-                        Text(s.note, color = Color.Gray, fontSize = 11.sp)
+                        if (s.side == "BUY" || s.side == "SELL") { Spacer(Modifier.height(6.dp)); Text("Entrée indicative : ${s.entry}", color = Color.White, fontSize = 12.sp); Text("Stop Loss : ${s.stop}", color = Red, fontSize = 12.sp); Text("Take Profit : ${s.target}", color = Green, fontSize = 12.sp); Text("Take Profit 2 : ${s.target2}", color = Green, fontSize = 12.sp); Text("Risque / rendement : ${s.rr}", color = Color.LightGray, fontSize = 11.sp); Text("Bougie : ${s.pattern} · Force : ${s.strength}", color = Color.LightGray, fontSize = 11.sp) }
+                        Text("Figure : ${s.pattern}", color = Color.LightGray, fontSize = 11.sp); Text(s.note, color = Color.Gray, fontSize = 11.sp)
                     }
                 } }
             }
@@ -75,7 +76,7 @@ private fun scan(tf: String, key: String): List<Signal> {
     val binanceInterval = when (tf) { "15m" -> "15m"; "1h" -> "1h"; else -> "4h" }
     listOf("BTCUSDT", "ETHUSDT", "SOLUSDT").forEach { symbol -> runCatching {
         val url = URL("https://api.binance.com/api/v3/klines?symbol=$symbol&interval=$binanceInterval&limit=100")
-        val json = JSONArray(readUrl(url)); val candles = (0 until json.length()).map { val row = json.getJSONArray(it); Candle(row.getString(2).toDouble(), row.getString(3).toDouble(), row.getString(4).toDouble()) }
+        val json = JSONArray(readUrl(url)); val allCandles = (0 until json.length()).map { val row = json.getJSONArray(it); Candle(row.getString(1).toDouble(), row.getString(2).toDouble(), row.getString(3).toDouble(), row.getString(4).toDouble()) }; val candles = allCandles.dropLast(1)
         result += makeSignal(symbol, candles)
     }.onFailure { result += Signal(symbol, "—", "ERREUR", "—", "—", it.message ?: "Erreur Binance") } }
     if (key.isNotBlank()) {
@@ -84,7 +85,7 @@ private fun scan(tf: String, key: String): List<Signal> {
             val url = URL("https://api.twelvedata.com/time_series?symbol=${symbol.replace("/", "%2F")}&interval=$twelveInterval&outputsize=100&apikey=$key")
             val root = org.json.JSONObject(readUrl(url))
             if (!root.has("values")) result += Signal(symbol, "—", "ERREUR API", "—", "—", root.optString("message", root.optString("code", "Réponse Twelve Data invalide")))
-            else { val values = root.getJSONArray("values"); val candles = (0 until values.length()).map { val v = values.getJSONObject(it); Candle(v.getString("high").toDouble(), v.getString("low").toDouble(), v.getString("close").toDouble()) }.reversed(); if (candles.size >= 22) result += makeSignal(symbol, candles) else result += Signal(symbol, "—", "DONNÉES INSUFFISANTES", "—", "—", "Trop peu de bougies") }
+            else { val values = root.getJSONArray("values"); val allCandles = (0 until values.length()).map { val v = values.getJSONObject(it); Candle(v.getString("open").toDouble(), v.getString("high").toDouble(), v.getString("low").toDouble(), v.getString("close").toDouble()) }.reversed(); val candles = allCandles.dropLast(1); if (candles.size >= 22) result += makeSignal(symbol, candles) else result += Signal(symbol, "—", "DONNÉES INSUFFISANTES", "—", "—", "Trop peu de bougies") }
         } catch (e: Exception) { result += Signal(symbol, "—", "ERREUR API", "—", "—", e.message ?: "Vérifie la clé et la connexion") } }
     } else { result += Signal("EUR/USD", "—", "CLÉ REQUISE", "—", "—", "Ajoute une clé Twelve Data pour analyser le Forex"); result += Signal("XAU/USD", "—", "CLÉ REQUISE", "—", "—", "Ajoute une clé Twelve Data pour analyser l'or") }
     return result
@@ -93,12 +94,70 @@ private fun scan(tf: String, key: String): List<Signal> {
 private fun readUrl(url: URL): String { val c = url.openConnection() as HttpURLConnection; c.connectTimeout = 12000; c.readTimeout = 12000; c.requestMethod = "GET"; return try { val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream; stream.bufferedReader().use { it.readText() } } finally { c.disconnect() } }
 
 private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
-    val closes = candles.map { it.close }; val last = closes.last(); val r = rsi(closes, 14); val e9 = ema(closes, 9); val e21 = ema(closes, 21)
-    val side = when { r < 35 && e9 > e21 -> "BUY"; r > 65 && e9 < e21 -> "SELL"; else -> "ATTENTE" }
-    val a = atr(candles, 14); val digits = when (symbol) { "EUR/USD" -> 5; "XAU/USD" -> 2; else -> 4 }; val fmt: (Double) -> String = { String.format(Locale.US, "%1$.${digits}f", it) }
-    val risk = a * 1.5; val entry = if (side == "BUY" || side == "SELL") last else Double.NaN; val stop = when (side) { "BUY" -> entry-risk; "SELL" -> entry+risk; else -> Double.NaN }; val target = when (side) { "BUY" -> entry+2*risk; "SELL" -> entry-2*risk; else -> Double.NaN }
-    val note = when (side) { "BUY" -> "RSI bas + EMA courte au-dessus de l'EMA longue"; "SELL" -> "RSI haut + EMA courte sous l'EMA longue"; else -> "Conditions BUY/SELL non réunies" }
-    return Signal(symbol, fmt(last), side, String.format(Locale.US, "%.1f", r), if (e9 > e21) "Haussière" else "Baissière", note, if (entry.isNaN()) "—" else fmt(entry), if (stop.isNaN()) "—" else fmt(stop), if (target.isNaN()) "—" else fmt(target), if (side == "BUY" || side == "SELL") "1:2" else "—")
+    if (candles.size < 22) return Signal(symbol, "—", "DONNÉES INSUFFISANTES", "—", "—", "Il faut au moins 22 bougies clôturées")
+    val closes = candles.map { it.close }
+    val last = closes.last()
+    val r = rsi(closes, 14)
+    val e9 = ema(closes, 9)
+    val e21 = ema(closes, 21)
+    val pattern = detectPattern(candles)
+    val trendUp = e9 > e21
+    val trendDown = e9 < e21
+    val rsiBuyOk = r in 40.0..68.0
+    val rsiSellOk = r in 32.0..60.0
+    val side = when {
+        pattern?.direction == "BUY" && trendUp && rsiBuyOk -> "BUY"
+        pattern?.direction == "SELL" && trendDown && rsiSellOk -> "SELL"
+        else -> "ATTENTE"
+    }
+    val score = (if (pattern != null) 2 else 0) + (if ((pattern?.direction == "BUY" && trendUp) || (pattern?.direction == "SELL" && trendDown)) 1 else 0) + (if ((pattern?.direction == "BUY" && rsiBuyOk) || (pattern?.direction == "SELL" && rsiSellOk)) 1 else 0)
+    val a = atr(candles, 14)
+    val digits = when (symbol) { "EUR/USD" -> 5; "XAU/USD" -> 2; else -> 4 }
+    val fmt: (Double) -> String = { String.format(Locale.US, "%1$.${digits}f", it) }
+    val risk = a * 1.5
+    val entry = if (side == "BUY" || side == "SELL") last else Double.NaN
+    val stop = when (side) { "BUY" -> entry-risk; "SELL" -> entry+risk; else -> Double.NaN }
+    val target1 = when (side) { "BUY" -> entry+risk; "SELL" -> entry-risk; else -> Double.NaN }
+    val target2 = when (side) { "BUY" -> entry+2*risk; "SELL" -> entry-2*risk; else -> Double.NaN }
+    val note = when {
+        side == "BUY" -> "Bougie haussière confirmée par EMA et RSI"
+        side == "SELL" -> "Bougie baissière confirmée par EMA et RSI"
+        pattern != null -> "Figure détectée, confirmations insuffisantes : attendre"
+        else -> "Aucune figure de retournement confirmée : attendre"
+    }
+    return Signal(
+        symbol, fmt(last), side, String.format(Locale.US, "%.1f", r),
+        if (trendUp) "Haussière" else "Baissière", note,
+        if (entry.isNaN()) "—" else fmt(entry),
+        if (stop.isNaN()) "—" else fmt(stop),
+        if (target1.isNaN()) "—" else fmt(target1),
+        if (target2.isNaN()) "—" else fmt(target2),
+        if (side == "BUY" || side == "SELL") "1:2" else "—",
+        pattern?.name ?: "Aucune figure", if (side == "BUY" || side == "SELL") "${score}/4" else "${score}/4"
+    )
+}
+
+private fun detectPattern(c: List<Candle>): CandlePattern? {
+    if (c.size < 2) return null
+    val prev = c[c.lastIndex - 1]
+    val cur = c.last()
+    val prevBull = prev.close > prev.open
+    val prevBear = prev.close < prev.open
+    val curBull = cur.close > cur.open
+    val curBear = cur.close < cur.open
+    if (prevBear && curBull && cur.open <= prev.close && cur.close >= prev.open)
+        return CandlePattern("Englobante haussière", "BUY")
+    if (prevBull && curBear && cur.open >= prev.close && cur.close <= prev.open)
+        return CandlePattern("Englobante baissière", "SELL")
+    val body = kotlin.math.max(kotlin.math.abs(cur.close - cur.open), 1e-10)
+    val upper = cur.high - max(cur.open, cur.close)
+    val lower = minOf(cur.open, cur.close) - cur.low
+    val range = cur.high - cur.low
+    if (range > 0 && lower >= body * 2.0 && upper <= body * 0.7 && cur.close > cur.low + range * 0.55)
+        return CandlePattern("Marteau", "BUY")
+    if (range > 0 && upper >= body * 2.0 && lower <= body * 0.7 && cur.close < cur.low + range * 0.45)
+        return CandlePattern("Étoile filante", "SELL")
+    return null
 }
 
 private fun atr(c: List<Candle>, p: Int): Double { val ranges = c.zipWithNext().map { (prev, cur) -> max(cur.high-cur.low, max(abs(cur.high-prev.close), abs(cur.low-prev.close))) }; return ranges.takeLast(p).average().takeIf { it.isFinite() && it > 0.0 } ?: 0.0 }
