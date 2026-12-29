@@ -2,51 +2,92 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080d18"><meta name="description" content="Konaté AI — intelligence artificielle, automatisation et analyse des marchés.">
-<title>Konaté AI — Intelligence & Trading</title>
+<meta name="theme-color" content="#080d18">
+<meta name="description" content="Konaté AI Smart Trader — analyse technique multi-unités de temps.">
+<title>Konaté AI — Smart Trader</title>
 <style>
-:root{--bg:#080d18;--panel:#111b2b;--panel2:#17243a;--line:#263750;--txt:#eef4ff;--muted:#9aabc2;--cyan:#52d6c5;--blue:#6e8cff;--gold:#f2c66d}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#18294a 0,transparent 38%),var(--bg);color:var(--txt);font:15px/1.6 Inter,system-ui,Arial,sans-serif}a{color:inherit;text-decoration:none}.wrap{max-width:1120px;margin:auto;padding:0 22px}.nav{height:74px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}.brand{font-weight:850;font-size:21px;letter-spacing:-.7px}.brand b{color:var(--cyan)}.navlinks{display:flex;gap:24px;color:var(--muted);font-size:13px}.navlinks a:hover{color:var(--cyan)}.pill{border:1px solid var(--line);padding:8px 13px;border-radius:99px;color:var(--cyan);font-size:12px}.hero{padding:82px 0 62px;max-width:780px}.eyebrow{color:var(--cyan);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase}.hero h1{font-size:clamp(38px,7vw,68px);line-height:1.06;letter-spacing:-2.8px;margin:18px 0}.hero h1 span{background:linear-gradient(90deg,var(--cyan),#8ea5ff);-webkit-background-clip:text;color:transparent}.lead{color:var(--muted);font-size:17px;max-width:620px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}.btn{border:0;border-radius:12px;padding:12px 18px;background:linear-gradient(100deg,var(--cyan),#6d9cff);color:#07111c;font-weight:800;cursor:pointer}.btn.secondary{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}section{padding:38px 0 56px}.sectionhead{margin-bottom:22px}.sectionhead h2{font-size:27px;letter-spacing:-.7px;margin:5px 0}.sectionhead p{color:var(--muted);margin:0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.card{background:linear-gradient(145deg,#152238,#0e1726);border:1px solid var(--line);border-radius:18px;padding:22px}.ico{width:42px;height:42px;display:grid;place-items:center;background:#52d6c51a;border-radius:12px;font-size:21px}.card h3{margin:16px 0 5px}.card p{margin:0;color:var(--muted);font-size:13px}.scanner{display:grid;grid-template-columns:1fr 1fr;gap:18px}.field{background:#0b1423;border:1px solid var(--line);padding:13px;border-radius:12px;color:var(--txt);width:100%;margin-top:6px}label{font-size:12px;color:var(--muted)}.status{border:1px solid #d9b15a55;background:#d9b15a12;color:#f1d38b;padding:13px;border-radius:12px;font-size:13px;margin-top:14px}.tag{font-size:11px;color:var(--cyan);border:1px solid #52d6c555;border-radius:30px;padding:4px 8px}.service{display:flex;justify-content:space-between;align-items:center;gap:10px}.foot{border-top:1px solid #ffffff15;padding:25px 0;color:var(--muted);font-size:12px}.disclaimer{font-size:11px;color:var(--muted);margin-top:15px}@media(max-width:760px){.navlinks{display:none}.hero{padding:60px 0 40px}.grid{grid-template-columns:1fr}.scanner{grid-template-columns:1fr}.wrap{padding:0 17px}}
+:root{--bg:#080d18;--panel:#111b2b;--panel2:#17243a;--line:#263750;--txt:#eef4ff;--muted:#9aabc2;--cyan:#52d6c5;--blue:#8ea5ff;--green:#39d6a0;--red:#ff6e7a;--gold:#f2c66d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#18294a 0,transparent 38%),var(--bg);color:var(--txt);font:15px/1.55 Inter,system-ui,Arial,sans-serif}.wrap{max-width:1120px;margin:auto;padding:0 20px}.nav{height:70px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}.brand{font-weight:850;font-size:21px}.brand b{color:var(--cyan)}.nav a{color:var(--muted);text-decoration:none}.pill{border:1px solid var(--line);padding:7px 12px;border-radius:99px;color:var(--cyan)!important;font-size:12px}.hero{padding:45px 0 24px}.eyebrow{color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase}.hero h1{font-size:clamp(30px,6vw,48px);line-height:1.08;letter-spacing:-1.7px;margin:10px 0}.hero p,.muted{color:var(--muted)}.panel{background:linear-gradient(145deg,#152238,#0e1726);border:1px solid var(--line);border-radius:17px;padding:19px;margin:14px 0}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}.field{background:#0b1423;border:1px solid var(--line);padding:12px;border-radius:10px;color:var(--txt);width:100%;margin-top:5px}label{font-size:12px;color:var(--muted)}button{border:0;border-radius:11px;padding:12px 17px;background:linear-gradient(100deg,var(--cyan),#8ea5ff);color:#07111c;font-weight:800;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.secondary{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}.signal{font-size:30px;font-weight:900;letter-spacing:1px}.signal.buy{color:var(--green)}.signal.sell{color:var(--red)}.signal.wait{color:var(--gold)}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.metric{background:#0b1423;border:1px solid var(--line);border-radius:12px;padding:13px}.metric strong{display:block;font-size:18px;margin-top:4px}.tag{font-size:11px;border:1px solid var(--line);border-radius:30px;padding:4px 8px;color:var(--muted)}.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--gold)}.tfgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.tf{background:#0b1423;border:1px solid var(--line);border-radius:11px;padding:12px}.tf b{display:block;font-size:12px;color:var(--muted)}.tf strong{display:block;margin-top:5px}.list{margin:8px 0 0;padding-left:19px;color:var(--muted)}.disclaimer{font-size:11px;color:var(--muted);line-height:1.5}.hidden{display:none}.foot{padding:25px 0;border-top:1px solid #ffffff15;color:var(--muted);font-size:12px;margin-top:35px}@media(max-width:700px){.controls{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}.tfgrid{grid-template-columns:repeat(2,1fr)}.wrap{padding:0 14px}.hero{padding-top:32px}}
 </style></head>
 <body>
-<header class="wrap nav"><a class="brand" href="#">KONATÉ <b>AI</b></a><nav class="navlinks"><a href="#services">Services IA</a><a href="#scanner">Trade Scanner</a><a href="#apropos">À propos</a></nav><a class="pill" href="#scanner">Espace scanner ↗</a></header>
+<header class="wrap nav"><a class="brand" href="#">KONATÉ <b>AI</b></a><a class="pill" href="#scanner">SMART TRADER ↗</a></header>
 <main class="wrap">
-<section class="hero"><div class="eyebrow">Intelligence artificielle · Marchés financiers</div><h1>Vos idées prennent vie avec <span>l’IA.</span></h1><p class="lead">Une plateforme pour créer, automatiser et analyser. Retrouvez les outils d’intelligence artificielle et votre Mini Trade Scanner dans un seul espace.</p><div class="actions"><a class="btn" href="#services">Découvrir les services</a><a class="btn secondary" href="#scanner">Ouvrir le scanner</a></div></section>
-<section id="services"><div class="sectionhead"><div class="eyebrow">Solutions intelligentes</div><h2>Les services Konaté AI</h2><p>Un espace évolutif pour vos projets et votre activité.</p></div><div class="grid">
-<article class="card"><div class="ico">✦</div><h3>Assistants IA</h3><p>Des assistants pour répondre aux questions, organiser les informations et accélérer les tâches quotidiennes.</p></article>
-<article class="card"><div class="ico">⌘</div><h3>Automatisation</h3><p>Concevoir des workflows pour réduire les tâches répétitives et mieux suivre vos activités.</p></article>
-<article class="card"><div class="ico">▧</div><h3>Sites & présence web</h3><p>Créer des pages professionnelles, présenter vos offres et accueillir les demandes de vos clients.</p></article>
-</div></section>
-<section id="scanner"><div class="sectionhead"><div class="eyebrow">Mini Trade Scanner Pro</div><h2>Analyse des marchés</h2><p>Forex, or et crypto — commencez en mode démo.</p></div><div class="card"><div class="service"><h3 style="margin:0">Centre de scan</h3><span class="tag">MODE DÉMO</span></div><div class="scanner" style="margin-top:18px"><div><label for="market">Marché</label><select id="market" class="field"><option>Forex — EUR/USD</option><option>Or — XAU/USD</option><option>Crypto — BTC/USDT</option><option>Crypto — ETH/USDT</option></select></div><div><label for="tf">Unité de temps</label><select id="tf" class="field"><option>5 minutes</option><option>1 minute</option><option>15 minutes</option><option>1 heure</option></select></div></div><div class="status" id="scanStatus">Prêt. Les cotations crypto publiques peuvent être analysées en direct. Forex et or nécessitent encore un fournisseur dédié.</div>
-<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:14px">
-<div class="card"><label>Dernier cours</label><h3 id="livePrice">—</h3></div>
-<div class="card"><label>Tendance EMA 9 / 21</label><h3 id="liveTrend">—</h3></div>
-<div class="card"><label>RSI (14)</label><h3 id="liveRsi">—</h3></div>
-</div><div class="actions"><button class="btn" id="scanBtn" type="button">Analyser les données en direct</button><button class="btn secondary" type="button" onclick="document.getElementById('scanStatus').textContent='Analyse non exécutée : connectez d’abord une source de cotations et vérifiez ses autorisations.'">État de connexion</button></div><p class="disclaimer">Outil d’analyse uniquement : pas d’exécution automatique d’ordres, pas de promesse de gains. Analyse technique indicative basée sur les bougies publiques Binance pour BTC/USDT et ETH/USDT. EUR/USD et XAU/USD restent en attente d’un fournisseur de données. Aucun ordre n’est exécuté.</p></div></section>
-<section id="apropos"><div class="sectionhead"><div class="eyebrow">Notre ambition</div><h2>Une seule plateforme, plusieurs possibilités.</h2><p>Konaté AI rassemble progressivement les services IA et les outils de marché. Les fonctions indisponibles restent clairement signalées jusqu’à leur mise en service.</p></div></section>
-</main><footer class="wrap foot">© 2026 Konaté AI · Plateforme en construction · Côte d’Ivoire</footer>
+<section class="hero"><div class="eyebrow">Smart Trader · Analyse multi-timeframe</div><h1>Comprendre le marché avant d'agir.</h1><p>Un scanner technique qui confronte plusieurs unités de temps et explique ses conclusions. Il peut aussi dire ATTENTE quand les signaux sont contradictoires.</p></section>
+<section id="scanner" class="panel">
+<div class="row"><div><div class="eyebrow">Centre d'analyse</div><h2 style="margin:4px 0">Mini Trade Scanner Pro</h2></div><span class="tag">MODE DÉMO · SANS ORDRE AUTOMATIQUE</span></div>
+<div class="controls">
+<div><label for="market">Marché</label><select id="market" class="field"><option value="BTCUSDT">Crypto · BTC/USDT</option><option value="ETHUSDT">Crypto · ETH/USDT</option><option value="SOLUSDT">Crypto · SOL/USDT</option><option value="BNBUSDT">Crypto · BNB/USDT</option><option value="EURUSD">Forex · EUR/USD (source à connecter)</option><option value="XAUUSD">Or · XAU/USD (source à connecter)</option><option value="OTC">Pocket Option · OTC (source à connecter)</option></select></div>
+<div><label for="entryTf">Unité d'entrée</label><select id="entryTf" class="field"><option value="5m">5 minutes</option><option value="1m">1 minute</option><option value="15m">15 minutes</option><option value="1h">1 heure</option></select></div>
+<div><label for="profile">Style d'analyse</label><select id="profile" class="field"><option value="balanced">Équilibré</option><option value="conservative">Prudent</option></select></div>
+</div>
+<div class="row" style="margin-top:17px"><button id="scanBtn">LANCER L'ANALYSE</button><span id="updated" class="muted" style="font-size:12px">En attente de données</span></div>
+<div id="unsupported" class="status hidden" style="margin-top:14px;color:var(--gold)">Cette source de cotations n'est pas encore connectée. Aucun cours ni signal ne sera inventé. Le connecteur correspondant doit être ajouté avant toute analyse.</div>
+<div id="results" class="hidden">
+<div class="panel" style="margin-top:17px;margin-bottom:12px">
+<div class="row"><div><div class="eyebrow">Conclusion du scanner</div><div id="signal" class="signal wait">ATTENTE</div><div id="reason" class="muted">Analyse en cours…</div></div><div class="metric"><label>Score de confluence</label><strong id="confidence">—</strong><span class="muted" style="font-size:11px">Indice technique, pas probabilité de gain</span></div></div>
+</div>
+<div class="grid">
+<div class="metric"><label>Dernier cours</label><strong id="price">—</strong></div>
+<div class="metric"><label>RSI (14)</label><strong id="rsi">—</strong></div>
+<div class="metric"><label>MACD</label><strong id="macd">—</strong></div>
+<div class="metric"><label>ATR (14)</label><strong id="atr">—</strong></div>
+</div>
+<h3>Confirmation multi-unités de temps</h3><div id="timeframes" class="tfgrid"></div>
+<h3>Pourquoi ce résultat ?</h3><ul id="reasons" class="list"></ul>
+<h3>Niveaux indicatifs (si configuration exploitable)</h3><div class="grid"><div class="metric"><label>Entrée observée</label><strong id="entry">—</strong></div><div class="metric"><label>Stop indicatif</label><strong id="stop">—</strong></div><div class="metric"><label>Objectif 1</label><strong id="target1">—</strong></div><div class="metric"><label>Objectif 2</label><strong id="target2">—</strong></div></div>
+</div>
+<p class="disclaimer">Les données crypto proviennent de l'API publique Binance. L'analyse est une lecture technique déterministe, pas encore une IA prédictive entraînée. Le score mesure la confluence des indicateurs, pas la chance de réussite. Pas d'exécution d'ordres ni de garantie de résultat. Forex, or et OTC ne sont pas connectés dans cette version.</p>
+</section>
+<section class="panel"><div class="eyebrow">Prochaines connexions</div><h2 style="margin:5px 0">Forex · Or · OTC</h2><p class="muted">Exness EUR/USD et XAU/USD nécessitent un flux de cotations autorisé. Pocket Option OTC exige une source OTC spécifique. Nous ne mélangerons pas les cours OTC avec les prix du marché classique.</p></section>
+</main><footer class="wrap foot">© 2026 Konaté AI · Smart Trader · Outil d'aide à l'analyse uniquement</footer>
 <script>
 const $=id=>document.getElementById(id);
-function ema(values,period){const k=2/(period+1);let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v;}
-function rsi(values){let gain=0,loss=0;for(let i=values.length-14;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(loss===0)return 100;const rs=(gain/14)/(loss/14);return 100-100/(1+rs);}
+const fmt=(v,d=5)=>Number(v).toLocaleString('en-US',{maximumFractionDigits:d});
+function ema(a,p){let k=2/(p+1),v=a.slice(0,p).reduce((x,y)=>x+y,0)/p;for(let i=p;i<a.length;i++)v=a[i]*k+v*(1-k);return v;}
+function rsi(a,p=14){let g=0,l=0;for(let i=a.length-p;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d;}if(l===0)return 100;return 100-100/(1+(g/p)/(l/p));}
+function atr(rows,p=14){let s=0;for(let i=rows.length-p;i<rows.length;i++){let h=+rows[i][2],l=+rows[i][3],pc=+rows[i-1][4];s+=Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc));}return s/p;}
+function calc(rows){const c=rows.map(x=>+x[4]),last=c.at(-1),e9=ema(c.slice(-80),9),e21=ema(c.slice(-80),21),e50=ema(c.slice(-100),50),rv=rsi(c),a=atr(rows),m=ema(c.slice(-60),12)-ema(c.slice(-60),26),sig=ema(Array.from({length:Math.max(1,c.length-33)},(_,i)=>ema(c.slice(0,i+34),12)-ema(c.slice(0,i+34),26)),9),hist=m-sig,vol=rows.slice(-20).map(x=>+x[5]),vr=vol.at(-1)/(vol.slice(0,-1).reduce((x,y)=>x+y,0)/19),bbmid=c.slice(-20).reduce((x,y)=>x+y,0)/20,sd=Math.sqrt(c.slice(-20).reduce((x,y)=>x+(y-bbmid)**2,0)/20),upper=bbmid+2*sd,lower=bbmid-2*sd;let score=0,why=[];
+if(e9>e21){score+=2;why.push('EMA 9 au-dessus de EMA 21 : dynamique haussière.');}else{score-=2;why.push('EMA 9 sous EMA 21 : dynamique baissière.');}
+if(last>e50){score+=1;why.push('Prix au-dessus de EMA 50.');}else{score-=1;why.push('Prix sous EMA 50.');}
+if(hist>0){score+=1;why.push('MACD positif : momentum haussier.');}else{score-=1;why.push('MACD négatif : momentum baissier.');}
+if(rv>50&&rv<68){score+=1;why.push('RSI soutient la hausse sans être en zone extrême.');}else if(rv<50&&rv>32){score-=1;why.push('RSI soutient la baisse sans être en zone extrême.');}else if(rv>=70){why.push('RSI élevé : risque de surachat, prudence.');}else if(rv<=30){why.push('RSI faible : risque de survente, prudence.');}
+if(vr>1.25){score+=last>c.at(-2)?1:-1;why.push('Volume récent supérieur à sa moyenne : mouvement plus actif.');}
+if(last>upper){score-=1;why.push('Prix au-dessus de la bande supérieure : extension possible.');}if(last<lower){score+=1;why.push('Prix sous la bande inférieure : extension baissière possible, rebond à surveiller.');}
+return {last,e9,e21,e50,rv,a,m,hist,vr,score,why,trend:e9>e21?'Haussière':e9<e21?'Baissière':'Neutre'};}
+async function getRows(symbol,interval){const u='https://api.binance.com/api/v3/klines?symbol='+symbol+'&interval='+interval+'&limit=120';const r=await fetch(u);if(!r.ok)throw Error('Flux indisponible pour '+interval+' ('+r.status+')');return r.json();}
+function direction(s){return s.score>=2?'Haussière':s.score<=-2?'Baissière':'Neutre';}
 $('scanBtn').addEventListener('click',async()=>{
- const market=$('market').value,tf=$('tf').value;
- const crypto=market.includes('BTC')?'BTCUSDT':market.includes('ETH')?'ETHUSDT':null;
- if(!crypto){$('scanStatus').textContent='Données non connectées pour '+market+'. Le scanner n’invente pas de cours : un fournisseur Forex/or sera ajouté dans une prochaine étape.';return;}
- const interval=({'1 minute':'1m','5 minutes':'5m','15 minutes':'15m','1 heure':'1h'})[tf];
- $('scanStatus').textContent='Récupération des bougies publiques Binance…';
+ const symbol=$('market').value,entryTf=$('entryTf').value,profile=$('profile').value;
+ $('results').classList.add('hidden');$('unsupported').classList.add('hidden');
+ if(!['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT'].includes(symbol)){$('unsupported').classList.remove('hidden');$('updated').textContent='Source non connectée';return;}
+ const intervals=['1h','15m',entryTf,'1m'].filter((v,i,a)=>a.indexOf(v)===i);
+ $('scanBtn').disabled=true;$('scanBtn').textContent='ANALYSE EN COURS…';$('updated').textContent='Téléchargement des bougies publiques…';
  try{
-  const res=await fetch('https://api.binance.com/api/v3/klines?symbol='+crypto+'&interval='+interval+'&limit=100');
-  if(!res.ok)throw new Error('Service de cotations indisponible ('+res.status+')');
-  const rows=await res.json(),closes=rows.map(x=>Number(x[4]));
-  if(closes.length<30)throw new Error('Historique insuffisant');
-  const last=closes[closes.length-1],fast=ema(closes.slice(-60),9),slow=ema(closes.slice(-60),21),rv=rsi(closes);
-  $('livePrice').textContent=last.toLocaleString('en-US',{maximumFractionDigits:8});
-  $('liveTrend').textContent=fast>slow?'Haussière':fast<slow?'Baissière':'Neutre';
-  $('liveRsi').textContent=rv.toFixed(1);
-  const momentum=rv>=70?'RSI en zone haute':rv<=30?'RSI en zone basse':'RSI intermédiaire';
-  $('scanStatus').textContent='Données reçues · '+crypto+' · '+tf+' · EMA : '+(fast>slow?'orientation haussière':fast<slow?'orientation baissière':'neutre')+' · '+momentum+'. Ceci est une lecture technique, pas un ordre d’achat ou de vente.';
- }catch(e){$('scanStatus').textContent='Impossible de récupérer les données : '+e.message+'. Réessayez plus tard.';}
+  const all=await Promise.all(intervals.map(async tf=>[tf,calc(await getRows(symbol,tf))]));
+  const data=Object.fromEntries(all),main=data[entryTf],higher=data['1h']||data['15m'],lower=data['1m']||main;
+  const total=main.score+Math.sign(higher.score)*1.5+Math.sign(lower.score)*.5;
+  const threshold=profile==='conservative'?4:3;
+  let signal='ATTENTE',cls='wait';
+  if(total>=threshold&&higher.score>0){signal='ACHAT';cls='buy';}
+  else if(total<=-threshold&&higher.score<0){signal='VENTE';cls='sell';}
+  const alignment=intervals.map(tf=>({tf,dir:direction(data[tf])}));
+  const aligned=alignment.filter(x=>x.dir===(total>0?'Haussière':'Baissière')).length;
+  const confidence=Math.min(95,Math.round(50+Math.abs(total)*6+aligned*4));
+  $('signal').textContent=signal;$('signal').className='signal '+cls;
+  $('reason').textContent=signal==='ATTENTE'?'Confluence insuffisante ou unités de temps contradictoires. Ne pas forcer une entrée.':(signal==='ACHAT'?'Les facteurs haussiers sont majoritaires.':'Les facteurs baissiers sont majoritaires.')+' Confirmation supérieure : '+higher.trend+'.';
+  $('confidence').textContent=confidence+'/100';
+  $('price').textContent=fmt(main.last,8);$('rsi').textContent=main.rv.toFixed(1);$('macd').textContent=main.hist.toFixed(5);$('atr').textContent=fmt(main.a,8);
+  $('timeframes').innerHTML=alignment.map(x=>'<div class="tf"><b>'+x.tf+'</b><strong class="'+(x.dir==='Haussière'?'good':x.dir==='Baissière'?'bad':'warn')+'">'+x.dir+'</strong></div>').join('');
+  const notes=[...main.why,'Confluence multi-unités : '+aligned+' unité(s) sur '+intervals.length+' dans le sens dominant.','Le score est un indicateur technique interne et doit être vérifié sur le graphique.'];
+  $('reasons').innerHTML=notes.map(x=>'<li>'+x+'</li>').join('');
+  const risk=main.a*1.5,up=main.last+main.a,down=main.last-main.a;
+  $('entry').textContent=signal==='ATTENTE'?'Non défini':fmt(main.last,8);
+  $('stop').textContent=signal==='ATTENTE'?'—':fmt(signal==='ACHAT'?main.last-risk:main.last+risk,8);
+  $('target1').textContent=signal==='ATTENTE'?'—':fmt(signal==='ACHAT'?main.last+2*main.a:main.last-2*main.a,8);
+  $('target2').textContent=signal==='ATTENTE'?'—':fmt(signal==='ACHAT'?main.last+3*main.a:main.last-3*main.a,8);
+  $('results').classList.remove('hidden');$('updated').textContent='Mis à jour : '+new Date().toLocaleTimeString('fr-FR');
+ }catch(e){$('updated').textContent='Erreur de données';$('unsupported').textContent='Analyse impossible : '+e.message+'. Réessayez dans un instant.';$('unsupported').classList.remove('hidden');}
+ finally{$('scanBtn').disabled=false;$('scanBtn').textContent="LANCER L'ANALYSE";}
 });
 </script>
 </body></html>
