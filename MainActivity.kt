@@ -1,6 +1,15 @@
 package com.minitradescanner.pro
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.hardware.Camera
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -44,10 +53,14 @@ private fun ScannerScreen() {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Prêt à scanner") }
     var signals by remember { mutableStateOf(emptyList<Signal>()) }
+    var showCamera by remember { mutableStateOf(false) }
     MaterialTheme(colorScheme = darkColorScheme(primary = Green, background = Bg, surface = Panel)) {
         Column(Modifier.fillMaxSize().background(Bg).padding(16.dp)) {
             Text("MINI TRADE SCANNER", color = Color.White, fontSize = 23.sp)
             Text("PRO  •  MODE POCKET OPTION · MARCHÉS CLASSIQUES", color = Green, fontSize = 12.sp)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = { showCamera = !showCamera }, modifier = Modifier.fillMaxWidth()) { Text(if (showCamera) "FERMER SCAN CAMÉRA LIVE" else "OUVRIR SCAN CAMÉRA LIVE") }
+            if (showCamera) { Spacer(Modifier.height(10.dp)); CameraLivePreview(); Text("Place le graphique de l’autre téléphone devant la caméra. La prévisualisation est en direct ; l’interprétation automatique des bougies sera ajoutée après validation de cette étape.", color = Color.LightGray, fontSize = 11.sp) }
             Spacer(Modifier.height(18.dp)); Text("HORIZON D’ANALYSE", color = Color.LightGray)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) { listOf("1m", "5m", "15m").forEach { tf -> FilterChip(selected = interval == tf, onClick = { interval = tf }, label = { Text(tf) }) } }
             Spacer(Modifier.height(14.dp))
@@ -69,6 +82,52 @@ private fun ScannerScreen() {
             Spacer(Modifier.height(8.dp)); Text("Bougies clôturées · marchés classiques, pas OTC. Les durées 1/5/15 min sont des horizons d’analyse, pas une promesse d’expiration gagnante. Aucun ordre n’est exécuté.", color = Color.Gray, fontSize = 10.sp)
         }
     }
+}
+
+
+@Composable
+private fun CameraLivePreview() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    if (!granted) {
+        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+            Text("Autorisation caméra nécessaire pour observer le graphique.", color = Color.White)
+            Button(onClick = { request.launch(Manifest.permission.CAMERA) }) { Text("AUTORISER LA CAMÉRA") }
+        }
+        return
+    }
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().height(300.dp).background(Color.Black),
+        factory = { ctx ->
+            SurfaceView(ctx).apply {
+                holder.addCallback(object : SurfaceHolder.Callback {
+                    private var camera: Camera? = null
+                    override fun surfaceCreated(holder: SurfaceHolder) {
+                        try {
+                            val cam = Camera.open()
+                            camera = cam
+                            cam.setDisplayOrientation(90)
+                            cam.setPreviewDisplay(holder)
+                            cam.startPreview()
+                        } catch (_: Exception) {
+                            camera?.release()
+                            camera = null
+                        }
+                    }
+                    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                        camera?.let { cam ->
+                            try { cam.stopPreview(); cam.setPreviewDisplay(holder); cam.startPreview() } catch (_: Exception) {}
+                        }
+                    }
+                    override fun surfaceDestroyed(holder: SurfaceHolder) {
+                        camera?.let { cam -> try { cam.stopPreview() } catch (_: Exception) {}; cam.release() }
+                        camera = null
+                    }
+                })
+            }
+        }
+    )
 }
 
 private fun scan(tf: String, key: String): List<Signal> {
