@@ -331,17 +331,32 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
     val e21 = ema(closes, 21)
     val pattern = detectPattern(candles)
     val levels = findSupportResistance(candles, last)
-    val trendUp = e9 > e21
-    val trendDown = e9 < e21
-    val rsiBuyOk = r in 40.0..68.0
-    val rsiSellOk = r in 32.0..60.0
+    val trendUp = e9 > e21 && last > e9
+    val trendDown = e9 < e21 && last < e9
+    // RSI volontairement plus strict : éviter les achats/ventes en zone neutre.
+    val rsiBuyOk = r in 52.0..68.0
+    val rsiSellOk = r in 32.0..48.0
+    val a = atr(candles, 14)
+    val previous = candles[candles.lastIndex - 1]
+    // Une bougie de confirmation doit clôturer au-delà du plus haut/bas précédent.
+    val breakoutBuy = candles.last().close > previous.high
+    val breakoutSell = candles.last().close < previous.low
+    val levels = findSupportResistance(candles, last)
+    val roomBuy = levels.second - last > a * 0.50
+    val roomSell = last - levels.first > a * 0.50
+    val scoreBuy = (if (pattern?.direction == "BUY") 1 else 0) +
+        (if (trendUp) 1 else 0) + (if (rsiBuyOk) 1 else 0) +
+        (if (breakoutBuy) 1 else 0) + (if (roomBuy) 1 else 0)
+    val scoreSell = (if (pattern?.direction == "SELL") 1 else 0) +
+        (if (trendDown) 1 else 0) + (if (rsiSellOk) 1 else 0) +
+        (if (breakoutSell) 1 else 0) + (if (roomSell) 1 else 0)
     val side = when {
-        pattern?.direction == "BUY" && trendUp && rsiBuyOk -> "BUY"
-        pattern?.direction == "SELL" && trendDown && rsiSellOk -> "SELL"
+        pattern?.direction == "BUY" && scoreBuy >= 4 -> "BUY"
+        pattern?.direction == "SELL" && scoreSell >= 4 -> "SELL"
         else -> "ATTENTE"
     }
-    val score = (if (pattern != null) 2 else 0) + (if ((pattern?.direction == "BUY" && trendUp) || (pattern?.direction == "SELL" && trendDown)) 1 else 0) + (if ((pattern?.direction == "BUY" && rsiBuyOk) || (pattern?.direction == "SELL" && rsiSellOk)) 1 else 0)
-    val a = atr(candles, 14)
+    val score = if (side == "BUY") scoreBuy else if (side == "SELL") scoreSell else max(scoreBuy, scoreSell)
+
     val digits = when (symbol) { "EUR/USD" -> 5; "XAU/USD" -> 2; else -> 4 }
     val fmt: (Double) -> String = { String.format(Locale.US, "%1$.${digits}f", it) }
     val risk = a * 1.5
@@ -359,9 +374,9 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
     val note = when {
         side == "BUY" && nearSupport -> "Signal haussier + proximité du support ; confirmation à attendre"
         side == "SELL" && nearResistance -> "Signal baissier + proximité de la résistance ; confirmation à attendre"
-        side == "BUY" -> "Bougie haussière confirmée par EMA et RSI"
-        side == "SELL" -> "Bougie baissière confirmée par EMA et RSI"
-        pattern != null -> "Figure détectée, confirmations insuffisantes : attendre"
+        side == "BUY" -> "ACHAT confirmé : figure + tendance + RSI + cassure + espace disponible"
+        side == "SELL" -> "VENTE confirmée : figure + tendance + RSI + cassure + espace disponible"
+        pattern != null -> "Figure détectée, mais il manque une ou plusieurs confirmations : attendre"
         else -> "Aucune figure de retournement confirmée : attendre"
     }
     return Signal(
@@ -372,7 +387,7 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
         if (target1.isNaN()) "—" else fmt(target1),
         if (target2.isNaN()) "—" else fmt(target2),
         if (side == "BUY" || side == "SELL") "1:2" else "—",
-        pattern?.name ?: "Aucune figure", "${score}/4",
+        pattern?.name ?: "Aucune figure", "Score ${score}/5 · confiance indicative ${score * 20}%",
         fmt(levels.first), fmt(levels.second), levelContext
     )
 }
