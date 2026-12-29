@@ -52,6 +52,9 @@ private fun ScannerScreen() {
     val scope = rememberCoroutineScope()
     var interval by remember { mutableStateOf("5m") }
     var apiKey by remember { mutableStateOf("") }
+    var apiTesting by remember { mutableStateOf(false) }
+    var apiCheckOk by remember { mutableStateOf(false) }
+    var apiCheckStatus by remember { mutableStateOf("Clé API non testée") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Prêt à scanner") }
     var signals by remember { mutableStateOf(emptyList<Signal>()) }
@@ -66,7 +69,32 @@ private fun ScannerScreen() {
             Spacer(Modifier.height(18.dp)); Text("HORIZON D’ANALYSE", color = Color.LightGray)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) { listOf("1m", "5m", "15m").forEach { tf -> FilterChip(selected = interval == tf, onClick = { interval = tf }, label = { Text(tf) }) } }
             Spacer(Modifier.height(14.dp))
-            OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("Clé API Twelve Data (Forex / Or)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = apiKey, onValueChange = { apiKey = it; apiCheckStatus = "Clé modifiée · test à refaire"; apiCheckOk = false }, label = { Text("Clé API Twelve Data (Forex / Or)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button(
+                onClick = {
+                    val key = apiKey.trim()
+                    if (key.isBlank()) {
+                        apiCheckOk = false
+                        apiCheckStatus = "ERREUR · Saisis d’abord ta clé Twelve Data."
+                    } else {
+                        apiTesting = true
+                        apiCheckStatus = "Vérification de la clé Twelve Data…"
+                        scope.launch {
+                            val check = withContext(Dispatchers.IO) { testTwelveDataKey(key) }
+                            apiCheckOk = check.first
+                            apiCheckStatus = check.second
+                            apiTesting = false
+                        }
+                    }
+                },
+                enabled = !apiTesting,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (apiTesting) "TEST API EN COURS…" else "TESTER LA CLÉ API") }
+            Text(
+                apiCheckStatus,
+                color = if (apiCheckOk) Green else if (apiCheckStatus.startsWith("ERREUR")) Red else Color.LightGray,
+                fontSize = 12.sp
+            )
             Text("Marchés classiques uniquement · OTC exclu. Twelve Data requis pour Forex et Or ; Binance pour crypto.", color = Color.Gray, fontSize = 11.sp)
             Spacer(Modifier.height(12.dp))
             Button(onClick = { busy = true; status = "Analyse des marchés…"; scope.launch { signals = withContext(Dispatchers.IO) { scan(interval, apiKey.trim()) }; busy = false; status = if (signals.isEmpty()) "Aucune donnée reçue. Vérifie la connexion et la clé API." else "Scan terminé · ${signals.size} marchés analysés" } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "SCAN EN COURS…" else "LANCER LE SCAN AUTOMATIQUE") }
@@ -258,6 +286,24 @@ private fun scan(tf: String, key: String): List<Signal> {
         } catch (e: Exception) { result += Signal(symbol, "—", "ERREUR API", "—", "—", e.message ?: "Vérifie la clé et la connexion") } }
     } else { listOf("EUR/USD", "GBP/USD", "USD/JPY", "AUD/USD", "USD/CAD", "USD/CHF", "NZD/USD", "XAU/USD").forEach { symbol -> result += Signal(symbol, "—", "CLÉ REQUISE", "—", "—", "Ajoute une clé Twelve Data pour analyser ce marché") } }
     return result
+}
+
+private fun testTwelveDataKey(key: String): Pair<Boolean, String> {
+    return try {
+        val url = URL("https://api.twelvedata.com/time_series?symbol=EUR%2FUSD&interval=5min&outputsize=2&apikey=$key")
+        val root = org.json.JSONObject(readUrl(url))
+        val values = root.optJSONArray("values")
+        if (values != null && values.length() > 0) {
+            true to "API CONNECTÉE · Twelve Data a renvoyé des bougies EUR/USD."
+        } else {
+            val detail = root.optString("message").ifBlank {
+                root.optString("code").ifBlank { "Réponse inattendue de Twelve Data." }
+            }
+            false to "ERREUR API · $detail"
+        }
+    } catch (e: Exception) {
+        false to "ERREUR API · ${e.message ?: "Connexion impossible."}"
+    }
 }
 
 private fun readUrl(url: URL): String { val c = url.openConnection() as HttpURLConnection; c.connectTimeout = 12000; c.readTimeout = 12000; c.requestMethod = "GET"; return try { val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream; stream.bufferedReader().use { it.readText() } } finally { c.disconnect() } }
