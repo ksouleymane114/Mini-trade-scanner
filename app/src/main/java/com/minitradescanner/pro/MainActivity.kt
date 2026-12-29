@@ -258,13 +258,13 @@ private fun analyzeChartFrame(data: ByteArray, width: Int, height: Int): String 
         val gx = xs.sumOf { green[it] }
         val rx = xs.sumOf { red[it] }
         val total = gx + rx
-        if (xs.size !in 1..18 || total < 5) null
-        else if (gx >= rx * 1.35) "VERT"
-        else if (rx >= gx * 1.35) "ROUGE"
+        if (xs.size !in 1..50 || total < 3) null
+        else if (gx >= rx * 1.20) "VERT"
+        else if (rx >= gx * 1.20) "ROUGE"
         else null
-    }.takeLast(8)
-    if (candles.size < 7) {
-        return "ATTENTE · Je ne distingue pas assez de chandeliers séparés. Rapproche la caméra de la zone des bougies, sans couper les dernières."
+    }.takeLast(10)
+    if (candles.size < 5) {
+        return "ATTENTE · Je ne repère que ${candles.size} bougies colorées. Cadre la zone centrale des bougies et stabilise la caméra."
     }
     val greenCount = candles.count { it == "VERT" }
     val redCount = candles.count { it == "ROUGE" }
@@ -272,13 +272,14 @@ private fun analyzeChartFrame(data: ByteArray, width: Int, height: Int): String 
     val previous = candles[candles.size - 2]
     val greenPct = greenCount * 100 / candles.size
     val redPct = redCount * 100 / candles.size
+    val required = (candles.size * 0.60).toInt().coerceAtLeast(4)
     return when {
-        greenCount >= 7 && last == "VERT" && previous == "VERT" ->
-            "ACHAT À SURVEILLER · Dominante verte : ${greenCount}/${candles.size} chandeliers estimés. Les deux derniers sont verts. Signal visuel provisoire : attends la clôture et confirme avec une autre analyse."
-        redCount >= 7 && last == "ROUGE" && previous == "ROUGE" ->
-            "VENTE À SURVEILLER · Dominante rouge : ${redCount}/${candles.size} chandeliers estimés. Les deux derniers sont rouges. Signal visuel provisoire : attends la clôture et confirme avec une autre analyse."
+        greenCount >= required && last == "VERT" && previous == "VERT" ->
+            "ACHAT À SURVEILLER · ${greenCount}/${candles.size} bougies estimées vertes ; les deux dernières sont vertes. Attends la clôture et confirme avec les données de marché."
+        redCount >= required && last == "ROUGE" && previous == "ROUGE" ->
+            "VENTE À SURVEILLER · ${redCount}/${candles.size} bougies estimées rouges ; les deux dernières sont rouges. Attends la clôture et confirme avec les données de marché."
         else ->
-            "ATTENTE · Lecture mixte : vert ${greenPct}%, rouge ${redPct}%. Pas assez de confirmation visuelle pour proposer ACHAT ou VENTE."
+            "ATTENTE · Lecture mixte : vert ${greenPct}%, rouge ${redPct}%. Le sens n'est pas assez net."
     }
 }
 
@@ -333,17 +334,16 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
     val levels = findSupportResistance(candles, last)
     val trendUp = e9 > e21 && last > e9
     val trendDown = e9 < e21 && last < e9
-    // RSI volontairement plus strict : éviter les achats/ventes en zone neutre.
-    val rsiBuyOk = r in 52.0..68.0
-    val rsiSellOk = r in 32.0..48.0
+    // Seuils moins restrictifs : la figure et la cassure renforcent le score,
+    // mais ne sont plus obligatoires ensemble pour produire un signal.
+    val rsiBuyOk = r in 50.0..72.0
+    val rsiSellOk = r in 28.0..50.0
     val a = atr(candles, 14)
     val previous = candles[candles.lastIndex - 1]
-    // Une bougie de confirmation doit clôturer au-delà du plus haut/bas précédent.
     val breakoutBuy = candles.last().close > previous.high
     val breakoutSell = candles.last().close < previous.low
-    val levels = findSupportResistance(candles, last)
-    val roomBuy = levels.second - last > a * 0.50
-    val roomSell = last - levels.first > a * 0.50
+    val roomBuy = levels.second - last > a * 0.25
+    val roomSell = last - levels.first > a * 0.25
     val scoreBuy = (if (pattern?.direction == "BUY") 1 else 0) +
         (if (trendUp) 1 else 0) + (if (rsiBuyOk) 1 else 0) +
         (if (breakoutBuy) 1 else 0) + (if (roomBuy) 1 else 0)
@@ -351,8 +351,8 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
         (if (trendDown) 1 else 0) + (if (rsiSellOk) 1 else 0) +
         (if (breakoutSell) 1 else 0) + (if (roomSell) 1 else 0)
     val side = when {
-        pattern?.direction == "BUY" && scoreBuy >= 4 -> "BUY"
-        pattern?.direction == "SELL" && scoreSell >= 4 -> "SELL"
+        trendUp && scoreBuy >= 3 && scoreBuy > scoreSell -> "BUY"
+        trendDown && scoreSell >= 3 && scoreSell > scoreBuy -> "SELL"
         else -> "ATTENTE"
     }
     val score = if (side == "BUY") scoreBuy else if (side == "SELL") scoreSell else max(scoreBuy, scoreSell)
@@ -381,7 +381,7 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
     }
     return Signal(
         symbol, fmt(last), side, String.format(Locale.US, "%.1f", r),
-        if (trendUp) "Haussière" else "Baissière", note,
+        if (trendUp) "Haussière" else if (trendDown) "Baissière" else "Neutre", note,
         if (entry.isNaN()) "—" else fmt(entry),
         if (stop.isNaN()) "—" else fmt(stop),
         if (target1.isNaN()) "—" else fmt(target1),
