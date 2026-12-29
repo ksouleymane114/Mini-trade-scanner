@@ -261,11 +261,20 @@ private fun analyzeChartFrame(data: ByteArray, width: Int, height: Int): String 
     if (candles.size < 5) return "Bougies insuffisamment visibles. Ajuste la distance et l’éclairage."
     val up = candles.takeLast(6).count { it == "HAUSSIÈRE" }
     val down = 6 - up
-    return when {
-        up >= 5 -> "BIAS HAUSSIER détecté · ${up}/6 bougies vertes · ATTENDRE confirmation de clôture"
-        down >= 5 -> "BIAS BAISSIER détecté · ${down}/6 bougies rouges · ATTENDRE confirmation de clôture"
-        else -> "MARCHÉ INDÉCIS · ${candles.size} bougies repérées · ATTENTE"
+    val recent = candles.takeLast(6)
+    val direction = if (up >= 5) "BUY" else if (down >= 5) "SELL" else "ATTENTE"
+    val streak = recent.takeLastWhile { it == recent.last() }.size
+    val label = when (direction) {
+        "BUY" -> "ACHAT À SURVEILLER"
+        "SELL" -> "VENTE À SURVEILLER"
+        else -> "ATTENTE"
     }
+    val explanation = when (direction) {
+        "BUY" -> "Pression verte dominante : ${up}/6 bougies"
+        "SELL" -> "Pression rouge dominante : ${down}/6 bougies"
+        else -> "Bougies mixtes : pas de direction nette"
+    }
+    return "$label · $explanation · série récente : $streak. Vérifie la clôture et le contexte avant toute entrée."
 }
 
 private fun scan(tf: String, key: String): List<Signal> {
