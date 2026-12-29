@@ -17,8 +17,36 @@
 <article class="card"><div class="ico">⌘</div><h3>Automatisation</h3><p>Concevoir des workflows pour réduire les tâches répétitives et mieux suivre vos activités.</p></article>
 <article class="card"><div class="ico">▧</div><h3>Sites & présence web</h3><p>Créer des pages professionnelles, présenter vos offres et accueillir les demandes de vos clients.</p></article>
 </div></section>
-<section id="scanner"><div class="sectionhead"><div class="eyebrow">Mini Trade Scanner Pro</div><h2>Analyse des marchés</h2><p>Forex, or et crypto — commencez en mode démo.</p></div><div class="card"><div class="service"><h3 style="margin:0">Centre de scan</h3><span class="tag">MODE DÉMO</span></div><div class="scanner" style="margin-top:18px"><div><label for="market">Marché</label><select id="market" class="field"><option>Forex — EUR/USD</option><option>Or — XAU/USD</option><option>Crypto — BTC/USDT</option><option>Crypto — ETH/USDT</option></select></div><div><label for="tf">Unité de temps</label><select id="tf" class="field"><option>5 minutes</option><option>1 minute</option><option>15 minutes</option><option>1 heure</option></select></div></div><div class="status" id="scanStatus">En attente de données de marché. Aucun signal n’est généré tant qu’une source de données fiable n’est pas connectée.</div><div class="actions"><button class="btn" id="scanBtn" type="button">Préparer une analyse</button><button class="btn secondary" type="button" onclick="document.getElementById('scanStatus').textContent='Analyse non exécutée : connectez d’abord une source de cotations et vérifiez ses autorisations.'">État de connexion</button></div><p class="disclaimer">Outil d’analyse uniquement : pas d’exécution automatique d’ordres, pas de promesse de gains. Les signaux nécessitent des données fiables et doivent être vérifiés avant toute décision.</p></div></section>
+<section id="scanner"><div class="sectionhead"><div class="eyebrow">Mini Trade Scanner Pro</div><h2>Analyse des marchés</h2><p>Forex, or et crypto — commencez en mode démo.</p></div><div class="card"><div class="service"><h3 style="margin:0">Centre de scan</h3><span class="tag">MODE DÉMO</span></div><div class="scanner" style="margin-top:18px"><div><label for="market">Marché</label><select id="market" class="field"><option>Forex — EUR/USD</option><option>Or — XAU/USD</option><option>Crypto — BTC/USDT</option><option>Crypto — ETH/USDT</option></select></div><div><label for="tf">Unité de temps</label><select id="tf" class="field"><option>5 minutes</option><option>1 minute</option><option>15 minutes</option><option>1 heure</option></select></div></div><div class="status" id="scanStatus">Prêt. Les cotations crypto publiques peuvent être analysées en direct. Forex et or nécessitent encore un fournisseur dédié.</div>
+<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:14px">
+<div class="card"><label>Dernier cours</label><h3 id="livePrice">—</h3></div>
+<div class="card"><label>Tendance EMA 9 / 21</label><h3 id="liveTrend">—</h3></div>
+<div class="card"><label>RSI (14)</label><h3 id="liveRsi">—</h3></div>
+</div><div class="actions"><button class="btn" id="scanBtn" type="button">Analyser les données en direct</button><button class="btn secondary" type="button" onclick="document.getElementById('scanStatus').textContent='Analyse non exécutée : connectez d’abord une source de cotations et vérifiez ses autorisations.'">État de connexion</button></div><p class="disclaimer">Outil d’analyse uniquement : pas d’exécution automatique d’ordres, pas de promesse de gains. Analyse technique indicative basée sur les bougies publiques Binance pour BTC/USDT et ETH/USDT. EUR/USD et XAU/USD restent en attente d’un fournisseur de données. Aucun ordre n’est exécuté.</p></div></section>
 <section id="apropos"><div class="sectionhead"><div class="eyebrow">Notre ambition</div><h2>Une seule plateforme, plusieurs possibilités.</h2><p>Konaté AI rassemble progressivement les services IA et les outils de marché. Les fonctions indisponibles restent clairement signalées jusqu’à leur mise en service.</p></div></section>
 </main><footer class="wrap foot">© 2026 Konaté AI · Plateforme en construction · Côte d’Ivoire</footer>
-<script>document.getElementById('scanBtn').addEventListener('click',()=>{const m=document.getElementById('market').value;const t=document.getElementById('tf').value;document.getElementById('scanStatus').textContent='Analyse préparée pour '+m+' en '+t+'. Connexion de données requise avant tout calcul de signal.';});</script>
+<script>
+const $=id=>document.getElementById(id);
+function ema(values,period){const k=2/(period+1);let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v;}
+function rsi(values){let gain=0,loss=0;for(let i=values.length-14;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(loss===0)return 100;const rs=(gain/14)/(loss/14);return 100-100/(1+rs);}
+$('scanBtn').addEventListener('click',async()=>{
+ const market=$('market').value,tf=$('tf').value;
+ const crypto=market.includes('BTC')?'BTCUSDT':market.includes('ETH')?'ETHUSDT':null;
+ if(!crypto){$('scanStatus').textContent='Données non connectées pour '+market+'. Le scanner n’invente pas de cours : un fournisseur Forex/or sera ajouté dans une prochaine étape.';return;}
+ const interval=({'1 minute':'1m','5 minutes':'5m','15 minutes':'15m','1 heure':'1h'})[tf];
+ $('scanStatus').textContent='Récupération des bougies publiques Binance…';
+ try{
+  const res=await fetch('https://api.binance.com/api/v3/klines?symbol='+crypto+'&interval='+interval+'&limit=100');
+  if(!res.ok)throw new Error('Service de cotations indisponible ('+res.status+')');
+  const rows=await res.json(),closes=rows.map(x=>Number(x[4]));
+  if(closes.length<30)throw new Error('Historique insuffisant');
+  const last=closes[closes.length-1],fast=ema(closes.slice(-60),9),slow=ema(closes.slice(-60),21),rv=rsi(closes);
+  $('livePrice').textContent=last.toLocaleString('en-US',{maximumFractionDigits:8});
+  $('liveTrend').textContent=fast>slow?'Haussière':fast<slow?'Baissière':'Neutre';
+  $('liveRsi').textContent=rv.toFixed(1);
+  const momentum=rv>=70?'RSI en zone haute':rv<=30?'RSI en zone basse':'RSI intermédiaire';
+  $('scanStatus').textContent='Données reçues · '+crypto+' · '+tf+' · EMA : '+(fast>slow?'orientation haussière':fast<slow?'orientation baissière':'neutre')+' · '+momentum+'. Ceci est une lecture technique, pas un ordre d’achat ou de vente.';
+ }catch(e){$('scanStatus').textContent='Impossible de récupérer les données : '+e.message+'. Réessayez plus tard.';}
+});
+</script>
 </body></html>
