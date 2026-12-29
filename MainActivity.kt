@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -55,12 +56,12 @@ private fun ScannerScreen() {
     var signals by remember { mutableStateOf(emptyList<Signal>()) }
     var showCamera by remember { mutableStateOf(false) }
     MaterialTheme(colorScheme = darkColorScheme(primary = Green, background = Bg, surface = Panel)) {
-        Column(Modifier.fillMaxSize().background(Bg).padding(16.dp)) {
+        Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("MINI TRADE SCANNER", color = Color.White, fontSize = 23.sp)
             Text("PRO  •  MODE POCKET OPTION · MARCHÉS CLASSIQUES", color = Green, fontSize = 12.sp)
             Spacer(Modifier.height(12.dp))
             Button(onClick = { showCamera = !showCamera }, modifier = Modifier.fillMaxWidth()) { Text(if (showCamera) "FERMER SCAN CAMÉRA LIVE" else "OUVRIR SCAN CAMÉRA LIVE") }
-            if (showCamera) { Spacer(Modifier.height(10.dp)); CameraLivePreview(); Text("La caméra fournit une indication visuelle de couleur des bougies. Pour les niveaux précis, utilise le scan des données de marché ci-dessous.", color = Color.LightGray, fontSize = 11.sp) }
+            if (showCamera) { Spacer(Modifier.height(10.dp)); CameraLivePreview(); Text("Place le graphique de l’autre téléphone face à la caméra. La lecture visuelle est indicative ; utilise le scan des données de marché pour les indicateurs et les niveaux.", color = Color.LightGray, fontSize = 11.sp) }
             Spacer(Modifier.height(18.dp)); Text("HORIZON D’ANALYSE", color = Color.LightGray)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) { listOf("1m", "5m", "15m").forEach { tf -> FilterChip(selected = interval == tf, onClick = { interval = tf }, label = { Text(tf) }) } }
             Spacer(Modifier.height(14.dp))
@@ -69,15 +70,35 @@ private fun ScannerScreen() {
             Spacer(Modifier.height(12.dp))
             Button(onClick = { busy = true; status = "Analyse des marchés…"; scope.launch { signals = withContext(Dispatchers.IO) { scan(interval, apiKey.trim()) }; busy = false; status = if (signals.isEmpty()) "Aucune donnée reçue. Vérifie la connexion et la clé API." else "Scan terminé · ${signals.size} marchés analysés" } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "SCAN EN COURS…" else "LANCER LE SCAN AUTOMATIQUE") }
             Spacer(Modifier.height(12.dp)); Text(status, color = Color.LightGray, fontSize = 12.sp); Spacer(Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(signals) { s -> Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            if (signals.isEmpty()) {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                    Text("Les résultats du scan apparaîtront ici. Choisis un horizon puis lance le scan automatique.", color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+                }
+            }
+            signals.forEach { s ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
                     Column(Modifier.padding(14.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(s.symbol, color = Color.White, fontSize = 18.sp); Text(s.side, color = if (s.side == "BUY") Green else if (s.side == "SELL") Red else Color.LightGray) }
-                        Text("Prix : ${s.price}", color = Color.White); Text("RSI : ${s.rsi}    EMA : ${s.ema}", color = Color.LightGray, fontSize = 12.sp); Text("Support : ${s.support}    Résistance : ${s.resistance}", color = Color.White, fontSize = 12.sp); Text(s.levelContext, color = Color.LightGray, fontSize = 11.sp)
-                        if (s.side == "BUY" || s.side == "SELL") { Spacer(Modifier.height(6.dp)); Text("Entrée indicative : ${s.entry}", color = Color.White, fontSize = 12.sp); Text("Stop Loss : ${s.stop}", color = Red, fontSize = 12.sp); Text("Take Profit : ${s.target}", color = Green, fontSize = 12.sp); Text("Take Profit 2 : ${s.target2}", color = Green, fontSize = 12.sp); Text("Risque / rendement : ${s.rr}", color = Color.LightGray, fontSize = 11.sp); Text("Bougie : ${s.pattern} · Force : ${s.strength}", color = Color.LightGray, fontSize = 11.sp) }
-                        Text("Figure : ${s.pattern}", color = Color.LightGray, fontSize = 11.sp); Text(s.note, color = Color.Gray, fontSize = 11.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(s.symbol, color = Color.White, fontSize = 18.sp)
+                            Text(s.side, color = if (s.side == "BUY") Green else if (s.side == "SELL") Red else Color.LightGray)
+                        }
+                        Text("Prix : ${s.price}", color = Color.White)
+                        Text("RSI : ${s.rsi}    EMA : ${s.ema}", color = Color.LightGray, fontSize = 12.sp)
+                        Text("Support : ${s.support}    Résistance : ${s.resistance}", color = Color.White, fontSize = 12.sp)
+                        Text(s.levelContext, color = Color.LightGray, fontSize = 11.sp)
+                        if (s.side == "BUY" || s.side == "SELL") {
+                            Spacer(Modifier.height(6.dp))
+                            Text("Entrée indicative : ${s.entry}", color = Color.White, fontSize = 12.sp)
+                            Text("Stop Loss : ${s.stop}", color = Red, fontSize = 12.sp)
+                            Text("Take Profit : ${s.target}", color = Green, fontSize = 12.sp)
+                            Text("Take Profit 2 : ${s.target2}", color = Green, fontSize = 12.sp)
+                            Text("Risque / rendement : ${s.rr}", color = Color.LightGray, fontSize = 11.sp)
+                            Text("Bougie : ${s.pattern} · Force : ${s.strength}", color = Color.LightGray, fontSize = 11.sp)
+                        }
+                        Text("Figure : ${s.pattern}", color = Color.LightGray, fontSize = 11.sp)
+                        Text(s.note, color = Color.Gray, fontSize = 11.sp)
                     }
-                } }
+                }
             }
             Spacer(Modifier.height(8.dp)); Text("Bougies clôturées · marchés classiques, pas OTC. Les durées 1/5/15 min sont des horizons d’analyse, pas une promesse d’expiration gagnante. Aucun ordre n’est exécuté.", color = Color.Gray, fontSize = 10.sp)
         }
@@ -100,7 +121,7 @@ private fun CameraLivePreview() {
     }
     Column(Modifier.fillMaxWidth()) {
         AndroidView(
-            modifier = Modifier.fillMaxWidth().height(300.dp).background(Color.Black),
+            modifier = Modifier.fillMaxWidth().height(360.dp).background(Color.Black),
             factory = { ctx ->
                 SurfaceView(ctx).apply {
                     holder.addCallback(object : SurfaceHolder.Callback {
@@ -160,8 +181,8 @@ private fun CameraLivePreview() {
         Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text("LECTURE VISUELLE DU GRAPHIQUE", color = Green, fontSize = 12.sp)
-                Text(visualResult, color = Color.White, fontSize = 14.sp)
-                Text("Place les bougies au centre de l’image, avec une bonne lumière. Attends la clôture de la bougie avant toute décision.", color = Color.LightGray, fontSize = 10.sp)
+                Text(visualResult, color = if (visualResult.contains("HAUSSIER")) Green else if (visualResult.contains("BAISSIER")) Red else Color.White, fontSize = 16.sp)
+                Text("Cadre uniquement la zone des bougies, évite les reflets et garde le téléphone stable. Cette lecture estime les couleurs visibles : elle ne confirme pas à elle seule un signal d’achat ou de vente.", color = Color.LightGray, fontSize = 11.sp)
             }
         }
     }
