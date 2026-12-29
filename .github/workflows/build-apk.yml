@@ -32,11 +32,18 @@ jobs:
           grep -n 'Stop Loss\|Take Profit\|atr(c' "$FILE"
       - name: Add camera permission for live chart preview
         run: |
-          MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          test -f "$MANIFEST"
-          if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
-            sed -i 's#<manifest#<manifest\\n    <uses-permission android:name="android.permission.CAMERA" />#' "$MANIFEST"
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          manifest = Path(os.environ["PROJECT_DIR"]) / "app/src/main/AndroidManifest.xml"
+          content = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.CAMERA" />'
+          if "android.permission.CAMERA" not in content:
+              content, count = re.subn(r'(<manifest\\b[^>]*>)', r'\\1\\n' + permission, content, count=1)
+              if count != 1:
+                  raise SystemExit("Impossible d'ajouter la permission CAMERA au manifeste")
+              manifest.write_text(content)
+          PY
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
