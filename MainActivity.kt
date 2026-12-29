@@ -218,13 +218,19 @@ private fun CameraLivePreview() {
 }
 
 private fun analyzeChartFrame(data: ByteArray, width: Int, height: Int): String {
-    if (width < 40 || height < 40 || data.size < width * height * 3 / 2) return "Image caméra en cours de lecture…"
-    val xStart = width / 8
-    val xEnd = width * 7 / 8
-    val yStart = height / 8
-    val yEnd = height * 7 / 8
-    val green = IntArray(width)
-    val red = IntArray(width)
+    if (width < 40 || height < 40 || data.size < width * height * 3 / 2) {
+        return "ATTENTE · Image caméra en cours de lecture."
+    }
+
+    // Échantillonnage limité au centre pour éviter les boutons, menus et barres
+    // de sentiment qui ne sont pas des chandeliers.
+    val xStart = width / 5
+    val xEnd = width * 4 / 5
+    val yStart = height / 4
+    val yEnd = height * 3 / 4
+    var greenPixels = 0
+    var redPixels = 0
+    var sampled = 0
     var y = yStart
     while (y < yEnd) {
         var x = xStart
@@ -233,48 +239,41 @@ private fun analyzeChartFrame(data: ByteArray, width: Int, height: Int): String 
             val yy = data[yp].toInt() and 0xff
             val uv = width * height + (y / 2) * width + (x / 2) * 2
             if (uv + 1 < data.size) {
-                // Le format NV21 stocke les composantes chroma dans l'ordre V puis U.
                 val v = (data[uv].toInt() and 0xff) - 128
                 val u = (data[uv + 1].toInt() and 0xff) - 128
-                val r = (yy + 1.402 * v).toInt().coerceIn(0,255)
-                val g = (yy - 0.344136 * u - 0.714136 * v).toInt().coerceIn(0,255)
-                val b = (yy + 1.772 * u).toInt().coerceIn(0,255)
-                if (g > r * 1.22 && g > b * 0.82 && g > 65) green[x]++
-                if (r > g * 1.22 && r > b * 1.08 && r > 65) red[x]++
+                val r = (yy + 1.402 * v).toInt().coerceIn(0, 255)
+                val g = (yy - 0.344136 * u - 0.714136 * v).toInt().coerceIn(0, 255)
+                val b = (yy + 1.772 * u).toInt().coerceIn(0, 255)
+                if (g > r * 1.25 && g > b * 0.90 && g > 75) greenPixels++
+                if (r > g * 1.25 && r > b * 1.15 && r > 75) redPixels++
+                sampled++
             }
             x += 2
         }
         y += 2
     }
-    val active = (xStart until xEnd).filter { x -> green[x] + red[x] >= maxOf(3, (yEnd-yStart)/100) }
-    if (active.size < 12) return "Graphique non détecté. Centre les bougies dans la caméra."
-    val groups = mutableListOf<MutableList<Int>>()
-    for (x in active) {
-        if (groups.isEmpty() || x - groups.last().last() > 5) groups.add(mutableListOf())
-        groups.last().add(x)
+
+    val colored = greenPixels + redPixels
+    if (sampled == 0 || colored < 20) {
+        return "ATTENTE · Graphique ou bougies insuffisamment visibles. Centre la zone des chandeliers et stabilise le téléphone."
     }
-    val candles = groups.filter { it.size >= 2 }.map { xs ->
-        val gx = xs.sumOf { green[it] }
-        val rx = xs.sumOf { red[it] }
-        if (gx > rx) "HAUSSIÈRE" else "BAISSIÈRE"
-    }.takeLast(12)
-    if (candles.size < 5) return "Bougies insuffisamment visibles. Ajuste la distance et l’éclairage."
-    val up = candles.takeLast(6).count { it == "HAUSSIÈRE" }
-    val down = 6 - up
-    val recent = candles.takeLast(6)
-    val direction = if (up >= 5) "BUY" else if (down >= 5) "SELL" else "ATTENTE"
-    val streak = recent.takeLastWhile { it == recent.last() }.size
-    val label = when (direction) {
-        "BUY" -> "ACHAT À SURVEILLER"
-        "SELL" -> "VENTE À SURVEILLER"
-        else -> "ATTENTE"
+
+    val greenShare = greenPixels.toDouble() / colored
+    val redShare = redPixels.toDouble() / colored
+    val greenPct = (greenShare * 100).toInt()
+    val redPct = (redShare * 100).toInt()
+
+    // Les couleurs seules ne permettent pas d'identifier les chandeliers,
+    // leurs clôtures ni la tendance. Ne jamais transformer cette estimation
+    // en ordre ACHAT/VENTE.
+    return when {
+        greenShare >= 0.65 ->
+            "ATTENTE · Dominante de pixels verts observée ($greenPct%). Ce n'est pas un signal d'achat : les chandeliers et leur clôture ne sont pas vérifiés."
+        redShare >= 0.65 ->
+            "ATTENTE · Dominante de pixels rouges observée ($redPct%). Ce n'est pas un signal de vente : les chandeliers et leur clôture ne sont pas vérifiés."
+        else ->
+            "ATTENTE · Couleurs mixtes (vert $greenPct%, rouge $redPct%). Analyse visuelle insuffisante pour choisir ACHAT ou VENTE."
     }
-    val explanation = when (direction) {
-        "BUY" -> "Pression verte dominante : ${up}/6 bougies"
-        "SELL" -> "Pression rouge dominante : ${down}/6 bougies"
-        else -> "Bougies mixtes : pas de direction nette"
-    }
-    return "$label · $explanation · série récente : $streak. Vérifie la clôture et le contexte avant toute entrée."
 }
 
 private fun scan(tf: String, key: String): List<Signal> {
