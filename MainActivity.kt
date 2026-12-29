@@ -39,7 +39,7 @@ private val Green = Color(0xFF21C58E)
 private val Red = Color(0xFFFF647C)
 private data class Candle(val open: Double, val high: Double, val low: Double, val close: Double)
 private data class CandlePattern(val name: String, val direction: String)
-private data class Signal(val symbol: String, val price: String, val side: String, val rsi: String, val ema: String, val note: String, val entry: String = "—", val stop: String = "—", val target: String = "—", val target2: String = "—", val rr: String = "—", val pattern: String = "Aucune figure", val strength: String = "—")
+private data class Signal(val symbol: String, val price: String, val side: String, val rsi: String, val ema: String, val note: String, val entry: String = "—", val stop: String = "—", val target: String = "—", val target2: String = "—", val rr: String = "—", val pattern: String = "Aucune figure", val strength: String = "—", val support: String = "—", val resistance: String = "—", val levelContext: String = "Niveaux en cours de calcul")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { ScannerScreen() } }
@@ -60,7 +60,7 @@ private fun ScannerScreen() {
             Text("PRO  •  MODE POCKET OPTION · MARCHÉS CLASSIQUES", color = Green, fontSize = 12.sp)
             Spacer(Modifier.height(12.dp))
             Button(onClick = { showCamera = !showCamera }, modifier = Modifier.fillMaxWidth()) { Text(if (showCamera) "FERMER SCAN CAMÉRA LIVE" else "OUVRIR SCAN CAMÉRA LIVE") }
-            if (showCamera) { Spacer(Modifier.height(10.dp)); CameraLivePreview(); Text("Place le graphique de l’autre téléphone devant la caméra. La prévisualisation est en direct ; l’interprétation automatique des bougies sera ajoutée après validation de cette étape.", color = Color.LightGray, fontSize = 11.sp) }
+            if (showCamera) { Spacer(Modifier.height(10.dp)); CameraLivePreview(); Text("La caméra fournit une indication visuelle de couleur des bougies. Pour les niveaux précis, utilise le scan des données de marché ci-dessous.", color = Color.LightGray, fontSize = 11.sp) }
             Spacer(Modifier.height(18.dp)); Text("HORIZON D’ANALYSE", color = Color.LightGray)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) { listOf("1m", "5m", "15m").forEach { tf -> FilterChip(selected = interval == tf, onClick = { interval = tf }, label = { Text(tf) }) } }
             Spacer(Modifier.height(14.dp))
@@ -73,7 +73,7 @@ private fun ScannerScreen() {
                 items(signals) { s -> Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(s.symbol, color = Color.White, fontSize = 18.sp); Text(s.side, color = if (s.side == "BUY") Green else if (s.side == "SELL") Red else Color.LightGray) }
-                        Text("Prix : ${s.price}", color = Color.White); Text("RSI : ${s.rsi}    EMA : ${s.ema}", color = Color.LightGray, fontSize = 12.sp)
+                        Text("Prix : ${s.price}", color = Color.White); Text("RSI : ${s.rsi}    EMA : ${s.ema}", color = Color.LightGray, fontSize = 12.sp); Text("Support : ${s.support}    Résistance : ${s.resistance}", color = Color.White, fontSize = 12.sp); Text(s.levelContext, color = Color.LightGray, fontSize = 11.sp)
                         if (s.side == "BUY" || s.side == "SELL") { Spacer(Modifier.height(6.dp)); Text("Entrée indicative : ${s.entry}", color = Color.White, fontSize = 12.sp); Text("Stop Loss : ${s.stop}", color = Red, fontSize = 12.sp); Text("Take Profit : ${s.target}", color = Green, fontSize = 12.sp); Text("Take Profit 2 : ${s.target2}", color = Green, fontSize = 12.sp); Text("Risque / rendement : ${s.rr}", color = Color.LightGray, fontSize = 11.sp); Text("Bougie : ${s.pattern} · Force : ${s.strength}", color = Color.LightGray, fontSize = 11.sp) }
                         Text("Figure : ${s.pattern}", color = Color.LightGray, fontSize = 11.sp); Text(s.note, color = Color.Gray, fontSize = 11.sp)
                     }
@@ -234,6 +234,7 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
     val e9 = ema(closes, 9)
     val e21 = ema(closes, 21)
     val pattern = detectPattern(candles)
+    val levels = findSupportResistance(candles, last)
     val trendUp = e9 > e21
     val trendDown = e9 < e21
     val rsiBuyOk = r in 40.0..68.0
@@ -252,7 +253,16 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
     val stop = when (side) { "BUY" -> entry-risk; "SELL" -> entry+risk; else -> Double.NaN }
     val target1 = when (side) { "BUY" -> entry+risk; "SELL" -> entry-risk; else -> Double.NaN }
     val target2 = when (side) { "BUY" -> entry+2*risk; "SELL" -> entry-2*risk; else -> Double.NaN }
+    val nearSupport = abs(last - levels.first) <= a * 0.35
+    val nearResistance = abs(levels.second - last) <= a * 0.35
+    val levelContext = when {
+        nearSupport -> "Prix proche du support : surveiller un rebond confirmé"
+        nearResistance -> "Prix proche de la résistance : surveiller un rejet confirmé"
+        else -> "Prix entre les niveaux clés"
+    }
     val note = when {
+        side == "BUY" && nearSupport -> "Signal haussier + proximité du support ; confirmation à attendre"
+        side == "SELL" && nearResistance -> "Signal baissier + proximité de la résistance ; confirmation à attendre"
         side == "BUY" -> "Bougie haussière confirmée par EMA et RSI"
         side == "SELL" -> "Bougie baissière confirmée par EMA et RSI"
         pattern != null -> "Figure détectée, confirmations insuffisantes : attendre"
@@ -266,8 +276,26 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
         if (target1.isNaN()) "—" else fmt(target1),
         if (target2.isNaN()) "—" else fmt(target2),
         if (side == "BUY" || side == "SELL") "1:2" else "—",
-        pattern?.name ?: "Aucune figure", if (side == "BUY" || side == "SELL") "${score}/4" else "${score}/4"
+        pattern?.name ?: "Aucune figure", "${score}/4",
+        fmt(levels.first), fmt(levels.second), levelContext
     )
+}
+
+private fun findSupportResistance(candles: List<Candle>, price: Double): Pair<Double, Double> {
+    val recent = candles.takeLast(60)
+    val pivotLows = mutableListOf<Double>()
+    val pivotHighs = mutableListOf<Double>()
+    for (i in 2 until recent.size - 2) {
+        val low = recent[i].low
+        val high = recent[i].high
+        if ((i - 2 until i).all { recent[it].low > low } &&
+            (i + 1..i + 2).all { recent[it].low > low }) pivotLows.add(low)
+        if ((i - 2 until i).all { recent[it].high < high } &&
+            (i + 1..i + 2).all { recent[it].high < high }) pivotHighs.add(high)
+    }
+    val support = pivotLows.filter { it <= price }.maxOrNull() ?: recent.minOf { it.low }
+    val resistance = pivotHighs.filter { it >= price }.minOrNull() ?: recent.maxOf { it.high }
+    return support to resistance
 }
 
 private fun detectPattern(c: List<Candle>): CandlePattern? {
