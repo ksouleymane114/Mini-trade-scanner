@@ -218,25 +218,20 @@ private fun CameraLivePreview() {
 }
 
 private fun analyzeChartFrame(data: ByteArray, width: Int, height: Int): String {
-    if (width < 40 || height < 40 || data.size < width * height * 3 / 2) {
+    if (width < 80 || height < 80 || data.size < width * height * 3 / 2) {
         return "ATTENTE · Image caméra en cours de lecture."
     }
-
-    // Échantillonnage limité au centre pour éviter les boutons, menus et barres
-    // de sentiment qui ne sont pas des chandeliers.
     val xStart = width / 5
     val xEnd = width * 4 / 5
     val yStart = height / 4
     val yEnd = height * 3 / 4
-    var greenPixels = 0
-    var redPixels = 0
-    var sampled = 0
+    val green = IntArray(width)
+    val red = IntArray(width)
     var y = yStart
     while (y < yEnd) {
         var x = xStart
         while (x < xEnd) {
-            val yp = y * width + x
-            val yy = data[yp].toInt() and 0xff
+            val yy = data[y * width + x].toInt() and 0xff
             val uv = width * height + (y / 2) * width + (x / 2) * 2
             if (uv + 1 < data.size) {
                 val v = (data[uv].toInt() and 0xff) - 128
@@ -244,35 +239,46 @@ private fun analyzeChartFrame(data: ByteArray, width: Int, height: Int): String 
                 val r = (yy + 1.402 * v).toInt().coerceIn(0, 255)
                 val g = (yy - 0.344136 * u - 0.714136 * v).toInt().coerceIn(0, 255)
                 val b = (yy + 1.772 * u).toInt().coerceIn(0, 255)
-                if (g > r * 1.25 && g > b * 0.90 && g > 75) greenPixels++
-                if (r > g * 1.25 && r > b * 1.15 && r > 75) redPixels++
-                sampled++
+                if (g > r * 1.25 && g > b * 0.90 && g > 75) green[x]++
+                if (r > g * 1.25 && r > b * 1.15 && r > 75) red[x]++
             }
             x += 2
         }
         y += 2
     }
-
-    val colored = greenPixels + redPixels
-    if (sampled == 0 || colored < 20) {
-        return "ATTENTE · Graphique ou bougies insuffisamment visibles. Centre la zone des chandeliers et stabilise le téléphone."
+    val active = (xStart until xEnd).filter { x ->
+        green[x] + red[x] >= maxOf(2, (yEnd - yStart) / 180)
     }
-
-    val greenShare = greenPixels.toDouble() / colored
-    val redShare = redPixels.toDouble() / colored
-    val greenPct = (greenShare * 100).toInt()
-    val redPct = (redShare * 100).toInt()
-
-    // Les couleurs seules ne permettent pas d'identifier les chandeliers,
-    // leurs clôtures ni la tendance. Ne jamais transformer cette estimation
-    // en ordre ACHAT/VENTE.
+    val groups = mutableListOf<MutableList<Int>>()
+    for (x in active) {
+        if (groups.isEmpty() || x - groups.last().last() > 4) groups.add(mutableListOf())
+        groups.last().add(x)
+    }
+    val candles = groups.mapNotNull { xs ->
+        val gx = xs.sumOf { green[it] }
+        val rx = xs.sumOf { red[it] }
+        val total = gx + rx
+        if (xs.size !in 1..18 || total < 5) null
+        else if (gx >= rx * 1.35) "VERT"
+        else if (rx >= gx * 1.35) "ROUGE"
+        else null
+    }.takeLast(8)
+    if (candles.size < 7) {
+        return "ATTENTE · Je ne distingue pas assez de chandeliers séparés. Rapproche la caméra de la zone des bougies, sans couper les dernières."
+    }
+    val greenCount = candles.count { it == "VERT" }
+    val redCount = candles.count { it == "ROUGE" }
+    val last = candles.last()
+    val previous = candles[candles.size - 2]
+    val greenPct = greenCount * 100 / candles.size
+    val redPct = redCount * 100 / candles.size
     return when {
-        greenShare >= 0.65 ->
-            "ATTENTE · Dominante de pixels verts observée ($greenPct%). Ce n'est pas un signal d'achat : les chandeliers et leur clôture ne sont pas vérifiés."
-        redShare >= 0.65 ->
-            "ATTENTE · Dominante de pixels rouges observée ($redPct%). Ce n'est pas un signal de vente : les chandeliers et leur clôture ne sont pas vérifiés."
+        greenCount >= 7 && last == "VERT" && previous == "VERT" ->
+            "ACHAT À SURVEILLER · Dominante verte : ${greenCount}/${candles.size} chandeliers estimés. Les deux derniers sont verts. Signal visuel provisoire : attends la clôture et confirme avec une autre analyse."
+        redCount >= 7 && last == "ROUGE" && previous == "ROUGE" ->
+            "VENTE À SURVEILLER · Dominante rouge : ${redCount}/${candles.size} chandeliers estimés. Les deux derniers sont rouges. Signal visuel provisoire : attends la clôture et confirme avec une autre analyse."
         else ->
-            "ATTENTE · Couleurs mixtes (vert $greenPct%, rouge $redPct%). Analyse visuelle insuffisante pour choisir ACHAT ou VENTE."
+            "ATTENTE · Lecture mixte : vert ${greenPct}%, rouge ${redPct}%. Pas assez de confirmation visuelle pour proposer ACHAT ou VENTE."
     }
 }
 
