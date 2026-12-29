@@ -122,7 +122,7 @@ private fun ScannerScreen() {
                             Text("Take Profit : ${s.target}", color = Green, fontSize = 12.sp)
                             Text("Take Profit 2 : ${s.target2}", color = Green, fontSize = 12.sp)
                             Text("Risque / rendement : ${s.rr}", color = Color.LightGray, fontSize = 11.sp)
-                            Text("Bougie : ${s.pattern} · Force : ${s.strength}", color = Color.LightGray, fontSize = 11.sp)
+                            Text("Bougie : ${s.pattern} · ${s.strength}", color = Color.LightGray, fontSize = 11.sp)
                         }
                         Text("Figure : ${s.pattern}", color = Color.LightGray, fontSize = 11.sp)
                         Text(s.note, color = Color.Gray, fontSize = 11.sp)
