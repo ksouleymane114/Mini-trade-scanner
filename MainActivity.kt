@@ -341,7 +341,6 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
     // Une bougie de confirmation doit clôturer au-delà du plus haut/bas précédent.
     val breakoutBuy = candles.last().close > previous.high
     val breakoutSell = candles.last().close < previous.low
-    val levels = findSupportResistance(candles, last)
     val roomBuy = levels.second - last > a * 0.50
     val roomSell = last - levels.first > a * 0.50
     val scoreBuy = (if (pattern?.direction == "BUY") 1 else 0) +
