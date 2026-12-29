@@ -34,14 +34,16 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import os, re
+          import os
           manifest = Path(os.environ["PROJECT_DIR"]) / "app/src/main/AndroidManifest.xml"
           content = manifest.read_text()
-          permission = '    <uses-permission android:name="android.permission.CAMERA" />'
           if "android.permission.CAMERA" not in content:
-              content, count = re.subn(r'(<manifest\\b[^>]*>)', r'\\1\\n' + permission, content, count=1)
-              if count != 1:
-                  raise SystemExit("Impossible d'ajouter la permission CAMERA au manifeste")
+              start = content.find("<manifest")
+              end = content.find(">", start)
+              if start < 0 or end < 0:
+                  raise SystemExit("Balise manifest introuvable")
+              permission = '\n    <uses-permission android:name="android.permission.CAMERA" />'
+              content = content[:end + 1] + permission + content[end + 1:]
               manifest.write_text(content)
           PY
       - name: Setup Java
