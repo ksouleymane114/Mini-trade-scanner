@@ -387,7 +387,7 @@ private fun makeSignal(symbol: String, candles: List<Candle>): Signal {
         if (target1.isNaN()) "—" else fmt(target1),
         if (target2.isNaN()) "—" else fmt(target2),
         if (side == "BUY" || side == "SELL") "1:2" else "—",
-        pattern?.name ?: "Aucune figure", "Score ${score}/5 · confiance indicative ${score * 20}%",
+        pattern?.name ?: "Aucune figure", "Score ${score}/5 · confluence ${score}/5 · signal non garanti",
         fmt(levels.first), fmt(levels.second), levelContext
     )
 }
