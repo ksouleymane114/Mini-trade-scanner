@@ -30,6 +30,13 @@ jobs:
           FILE="$PROJECT_DIR/app/src/main/java/com/minitradescanner/pro/MainActivity.kt"
           cp MainActivity.kt "$FILE"
           grep -n 'Stop Loss\|Take Profit\|atr(c' "$FILE"
+      - name: Add camera permission for live chart preview
+        run: |
+          MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          test -f "$MANIFEST"
+          if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
+            sed -i 's#<manifest#<manifest\\n    <uses-permission android:name="android.permission.CAMERA" />#' "$MANIFEST"
+          fi
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
