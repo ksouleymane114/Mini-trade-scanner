@@ -111,6 +111,19 @@ private fun CameraLivePreview() {
                                 val cam = Camera.open()
                                 camera = cam
                                 cam.setDisplayOrientation(90)
+                                // Améliore la netteté du graphique placé devant la caméra.
+                                val cameraParams = cam.parameters
+                                val focusModes = cameraParams.supportedFocusModes ?: emptyList()
+                                cameraParams.focusMode = when {
+                                    focusModes.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO) -> Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO
+                                    focusModes.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE) -> Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE
+                                    focusModes.contains(Camera.Parameters.FOCUS_MODE_AUTO) -> Camera.Parameters.FOCUS_MODE_AUTO
+                                    else -> cameraParams.focusMode
+                                }
+                                if (cameraParams.supportedFlashModes?.contains(Camera.Parameters.FLASH_MODE_OFF) == true) {
+                                    cameraParams.flashMode = Camera.Parameters.FLASH_MODE_OFF
+                                }
+                                cam.parameters = cameraParams
                                 cam.setPreviewDisplay(holder)
                                 cam.setPreviewCallback { data, activeCamera ->
                                     frameCounter++
@@ -170,6 +183,7 @@ private fun analyzeChartFrame(data: ByteArray, width: Int, height: Int): String 
             val yy = data[yp].toInt() and 0xff
             val uv = width * height + (y / 2) * width + (x / 2) * 2
             if (uv + 1 < data.size) {
+                // Le format NV21 stocke les composantes chroma dans l'ordre V puis U.
                 val v = (data[uv].toInt() and 0xff) - 128
                 val u = (data[uv + 1].toInt() and 0xff) - 128
                 val r = (yy + 1.402 * v).toInt().coerceIn(0,255)
