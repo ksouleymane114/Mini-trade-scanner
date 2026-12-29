@@ -89,6 +89,7 @@ private fun ScannerScreen() {
 private fun CameraLivePreview() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    var visualResult by remember { mutableStateOf("En attente du graphique…") }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     if (!granted) {
         Column(Modifier.fillMaxWidth().padding(8.dp)) {
@@ -97,37 +98,110 @@ private fun CameraLivePreview() {
         }
         return
     }
-    AndroidView(
-        modifier = Modifier.fillMaxWidth().height(300.dp).background(Color.Black),
-        factory = { ctx ->
-            SurfaceView(ctx).apply {
-                holder.addCallback(object : SurfaceHolder.Callback {
-                    private var camera: Camera? = null
-                    override fun surfaceCreated(holder: SurfaceHolder) {
-                        try {
-                            val cam = Camera.open()
-                            camera = cam
-                            cam.setDisplayOrientation(90)
-                            cam.setPreviewDisplay(holder)
-                            cam.startPreview()
-                        } catch (_: Exception) {
-                            camera?.release()
+    Column(Modifier.fillMaxWidth()) {
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(300.dp).background(Color.Black),
+            factory = { ctx ->
+                SurfaceView(ctx).apply {
+                    holder.addCallback(object : SurfaceHolder.Callback {
+                        private var camera: Camera? = null
+                        private var frameCounter = 0
+                        override fun surfaceCreated(holder: SurfaceHolder) {
+                            try {
+                                val cam = Camera.open()
+                                camera = cam
+                                cam.setDisplayOrientation(90)
+                                cam.setPreviewDisplay(holder)
+                                cam.setPreviewCallback { data, activeCamera ->
+                                    frameCounter++
+                                    if (frameCounter % 12 == 0) {
+                                        val size = activeCamera.parameters.previewSize
+                                        visualResult = analyzeChartFrame(data, size.width, size.height)
+                                    }
+                                }
+                                cam.startPreview()
+                            } catch (_: Exception) {
+                                camera?.setPreviewCallback(null)
+                                camera?.release()
+                                camera = null
+                                visualResult = "Caméra indisponible. Ferme les autres applications utilisant la caméra."
+                            }
+                        }
+                        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                            camera?.let { cam ->
+                                try { cam.stopPreview(); cam.setPreviewDisplay(holder); cam.startPreview() } catch (_: Exception) {}
+                            }
+                        }
+                        override fun surfaceDestroyed(holder: SurfaceHolder) {
+                            camera?.let { cam ->
+                                try { cam.setPreviewCallback(null); cam.stopPreview() } catch (_: Exception) {}
+                                cam.release()
+                            }
                             camera = null
                         }
-                    }
-                    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                        camera?.let { cam ->
-                            try { cam.stopPreview(); cam.setPreviewDisplay(holder); cam.startPreview() } catch (_: Exception) {}
-                        }
-                    }
-                    override fun surfaceDestroyed(holder: SurfaceHolder) {
-                        camera?.let { cam -> try { cam.stopPreview() } catch (_: Exception) {}; cam.release() }
-                        camera = null
-                    }
-                })
+                    })
+                }
+            }
+        )
+        Spacer(Modifier.height(8.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("LECTURE VISUELLE DU GRAPHIQUE", color = Green, fontSize = 12.sp)
+                Text(visualResult, color = Color.White, fontSize = 14.sp)
+                Text("Place les bougies au centre de l’image, avec une bonne lumière. Attends la clôture de la bougie avant toute décision.", color = Color.LightGray, fontSize = 10.sp)
             }
         }
-    )
+    }
+}
+
+private fun analyzeChartFrame(data: ByteArray, width: Int, height: Int): String {
+    if (width < 40 || height < 40 || data.size < width * height * 3 / 2) return "Image caméra en cours de lecture…"
+    val xStart = width / 8
+    val xEnd = width * 7 / 8
+    val yStart = height / 8
+    val yEnd = height * 7 / 8
+    val green = IntArray(width)
+    val red = IntArray(width)
+    var y = yStart
+    while (y < yEnd) {
+        var x = xStart
+        while (x < xEnd) {
+            val yp = y * width + x
+            val yy = data[yp].toInt() and 0xff
+            val uv = width * height + (y / 2) * width + (x / 2) * 2
+            if (uv + 1 < data.size) {
+                val v = (data[uv].toInt() and 0xff) - 128
+                val u = (data[uv + 1].toInt() and 0xff) - 128
+                val r = (yy + 1.402 * v).toInt().coerceIn(0,255)
+                val g = (yy - 0.344136 * u - 0.714136 * v).toInt().coerceIn(0,255)
+                val b = (yy + 1.772 * u).toInt().coerceIn(0,255)
+                if (g > r * 1.22 && g > b * 0.82 && g > 65) green[x]++
+                if (r > g * 1.22 && r > b * 1.08 && r > 65) red[x]++
+            }
+            x += 2
+        }
+        y += 2
+    }
+    val active = (xStart until xEnd).filter { x -> green[x] + red[x] >= maxOf(3, (yEnd-yStart)/100) }
+    if (active.size < 12) return "Graphique non détecté. Centre les bougies dans la caméra."
+    val groups = mutableListOf<MutableList<Int>>()
+    for (x in active) {
+        if (groups.isEmpty() || x - groups.last().last() > 5) groups.add(mutableListOf())
+        groups.last().add(x)
+    }
+    val candles = groups.filter { it.size >= 2 }.map { xs ->
+        val gx = xs.sumOf { green[it] }
+        val rx = xs.sumOf { red[it] }
+        if (gx > rx) "HAUSSIÈRE" else "BAISSIÈRE"
+    }.takeLast(12)
+    if (candles.size < 5) return "Bougies insuffisamment visibles. Ajuste la distance et l’éclairage."
+    val up = candles.takeLast(6).count { it == "HAUSSIÈRE" }
+    val down = 6 - up
+    return when {
+        up >= 5 -> "BIAS HAUSSIER détecté · ${up}/6 bougies vertes · ATTENDRE confirmation de clôture"
+        down >= 5 -> "BIAS BAISSIER détecté · ${down}/6 bougies rouges · ATTENDRE confirmation de clôture"
+        else -> "MARCHÉ INDÉCIS · ${candles.size} bougies repérées · ATTENTE"
+    }
 }
 
 private fun scan(tf: String, key: String): List<Signal> {
